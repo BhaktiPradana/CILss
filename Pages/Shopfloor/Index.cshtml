@@ -1,0 +1,1430 @@
+@page
+@model LssTraining.Web.Pages.Shopfloor.IndexModel
+@{
+    ViewData["Title"] = "Shopfloor Management — 3D Live WIP Map";
+    var res = Model.Result;
+    var f = Model.Filter;
+}
+
+<style>
+    .wip-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0e7490 100%);
+        border-radius: 18px;
+        padding: 1.5rem 1.75rem;
+        color: #fff;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+        margin-bottom: 1.5rem;
+    }
+
+    .btn-wip-bell {
+        position: relative;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        color: #fff;
+        border-radius: 10px;
+        padding: 0.35rem 0.72rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+    .btn-wip-bell:hover {
+        background: rgba(255, 255, 255, 0.22);
+        color: #fff;
+        transform: translateY(-1px);
+    }
+
+    .btn-wip-bell.has-stale {
+        border-color: rgba(251, 191, 36, 0.75);
+        background: rgba(245, 158, 11, 0.18);
+    }
+
+    .bell-badge {
+        position: absolute;
+        top: -7px;
+        right: -7px;
+        min-width: 21px;
+        height: 21px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #fff;
+        font-size: 0.68rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #0f172a;
+        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.55);
+    }
+
+    .bell-badge.bell-pulse {
+        animation: bellPulse 2.2s infinite;
+    }
+
+    @@keyframes bellPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+        50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    }
+
+    .map-viewport {
+        position: relative;
+        width: 100%;
+        min-height: 620px;
+        max-height: 760px;
+        overflow: hidden;
+        border-radius: 16px;
+        background:
+            radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.12), transparent 45%),
+            radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.10), transparent 45%),
+            linear-gradient(180deg, #0b1120 0%, #111827 100%);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        cursor: grab;
+        user-select: none;
+        perspective: 1600px;
+    }
+
+    .map-viewport:active {
+        cursor: grabbing;
+    }
+
+    .map-camera {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-height: 620px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform-style: preserve-3d;
+        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .map-camera.is-dragging {
+        transition: none;
+    }
+
+    .iso-floor-slab {
+        position: relative;
+        padding: 46px 56px 52px 56px;
+        border-radius: 22px;
+        background:
+            linear-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+            linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        background-size: 36px 36px, 36px 36px, 100% 100%;
+        border: 2px solid rgba(56, 189, 248, 0.35);
+        box-shadow:
+            -10px 14px 0px #0b1324,
+            -14px 20px 0px #060a14,
+            -24px 36px 55px rgba(0, 0, 0, 0.65),
+            inset 0 0 40px rgba(14, 165, 233, 0.08);
+        transform-style: preserve-3d;
+    }
+
+    .floor-corner-tag {
+        position: absolute;
+        top: 12px;
+        left: 20px;
+        font-family: 'Fira Code', monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #38bdf8;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        padding: 3px 10px;
+        border-radius: 999px;
+    }
+
+    .floor-exit-tag {
+        position: absolute;
+        bottom: 12px;
+        right: 20px;
+        font-family: 'Fira Code', monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #34d399;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        padding: 3px 10px;
+        border-radius: 999px;
+    }
+
+    .labyrinth-aisles {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        transform-style: preserve-3d;
+    }
+
+    .aisle-wrapper {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        transform-style: preserve-3d;
+    }
+
+    .aisle-lane {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        gap: 14px;
+        padding: 44px 28px 22px 28px;
+        border-radius: 14px;
+        background: rgba(30, 41, 59, 0.62);
+        border: 1px dashed rgba(148, 163, 184, 0.25);
+        box-shadow: inset 0 0 18px rgba(15, 23, 42, 0.6);
+        transform-style: preserve-3d;
+    }
+
+    .aisle-lane.reverse-flow {
+        flex-direction: row-reverse;
+    }
+
+    .aisle-label {
+        position: absolute;
+        top: -11px;
+        left: 16px;
+        background: #0f172a;
+        color: #94a3b8;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        font-size: 0.65rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 2px 10px;
+        border-radius: 999px;
+    }
+
+    .uturn-bridge-row {
+        display: flex;
+        height: 58px;
+        align-items: center;
+        padding: 0 64px;
+        transform-style: preserve-3d;
+    }
+
+    .uturn-bridge-row.turn-right {
+        justify-content: flex-end;
+    }
+
+    .uturn-bridge-row.turn-left {
+        justify-content: flex-start;
+    }
+
+    .uturn-pipe {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 54px;
+        height: 100%;
+        border-left: 3px dashed #38bdf8;
+        border-right: 3px dashed #38bdf8;
+        background: rgba(56, 189, 248, 0.08);
+        color: #38bdf8;
+        font-size: 0.72rem;
+        font-weight: 800;
+    }
+
+    .flow-connector {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #38bdf8;
+        opacity: 0.85;
+        font-weight: 800;
+        font-size: 1rem;
+        min-width: 18px;
+        margin-bottom: 42px;
+    }
+
+    .iso-node {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 12px 10px 10px 10px;
+        min-height: 118px;
+        border-radius: 14px;
+        cursor: pointer;
+        transition: box-shadow 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+        transform-style: preserve-3d;
+        transform: translateZ(8px);
+    }
+
+    .iso-node::before {
+        content: "";
+        position: absolute;
+        left: 6px;
+        right: 6px;
+        bottom: -9px;
+        height: 10px;
+        border-radius: 0 0 8px 8px;
+        background: linear-gradient(90deg, #070d1b, #172554);
+        transform-origin: top center;
+        transform: rotateX(-90deg);
+        pointer-events: none;
+    }
+
+    .node-rack::before {
+        background: linear-gradient(90deg, #271503, #78350f);
+    }
+
+    .node-machine.has-hold::before {
+        background: linear-gradient(90deg, #4c0519, #881337);
+    }
+
+    .iso-node:hover {
+        z-index: 35;
+    }
+
+    .iso-node.dimmed {
+        opacity: 0.26;
+    }
+
+    .iso-node.located-highlight {
+        box-shadow: 0 0 0 3px #facc15, 0 0 28px rgba(250, 204, 21, 0.8) !important;
+        z-index: 45;
+    }
+
+    .node-machine {
+        width: 168px;
+        background: linear-gradient(180deg, rgba(30, 58, 138, 0.55) 0%, rgba(15, 23, 42, 0.94) 100%);
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        box-shadow: -6px 8px 0px rgba(7, 13, 28, 0.92), 0 12px 22px rgba(0, 0, 0, 0.5);
+    }
+
+    .node-machine.has-hold {
+        border-color: rgba(244, 63, 94, 0.9);
+        box-shadow: -6px 8px 0px rgba(76, 5, 25, 0.92), 0 0 24px rgba(244, 63, 94, 0.4);
+    }
+
+    .node-rack {
+        width: 132px;
+        background: linear-gradient(180deg, rgba(180, 83, 9, 0.34) 0%, rgba(15, 23, 42, 0.94) 100%);
+        border: 1.5px solid rgba(251, 191, 36, 0.58);
+        box-shadow: -5px 7px 0px rgba(24, 15, 5, 0.92), 0 10px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .node-rack.rack-empty {
+        border-color: rgba(148, 163, 184, 0.28);
+        background: linear-gradient(180deg, rgba(51, 65, 85, 0.25) 0%, rgba(15, 23, 42, 0.88) 100%);
+    }
+
+    .ground-shadow {
+        position: absolute;
+        bottom: 44px;
+        left: 50%;
+        width: 78px;
+        height: 24px;
+        transform: translateX(-50%) translateZ(1px);
+        background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 72%);
+        pointer-events: none;
+        transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .iso-node:hover .ground-shadow {
+        transform: translateX(-50%) translateZ(1px) scale(1.18);
+        opacity: 0.65;
+    }
+
+    .standing-3d-unit {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        transform-origin: center bottom;
+        transform-style: preserve-3d;
+        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        margin-top: -36px;
+        margin-bottom: 2px;
+        pointer-events: none;
+    }
+
+    .standing-3d-unit svg {
+        filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45));
+    }
+
+    .map-camera.mode-3d .standing-3d-unit {
+        transform: translateZ(8px) rotateZ(22deg) rotateX(-48deg);
+    }
+
+    .map-camera.mode-3d .iso-node:hover .standing-3d-unit {
+        transform: translateZ(22px) rotateZ(22deg) rotateX(-48deg) scale(1.08);
+    }
+
+    .map-camera.mode-3d .iso-node.located-highlight .standing-3d-unit {
+        transform: translateZ(24px) rotateZ(22deg) rotateX(-48deg) scale(1.1);
+    }
+
+    .map-camera.mode-2d .standing-3d-unit {
+        margin-top: 0;
+        transform: translateZ(0px) rotateZ(0deg) rotateX(0deg);
+    }
+
+    .map-camera.mode-2d .iso-node:hover .standing-3d-unit {
+        transform: translateY(-4px) scale(1.05);
+    }
+
+    .qty-billboard {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        margin-bottom: 4px;
+        width: 100%;
+    }
+
+    .pill-trin {
+        background: linear-gradient(135deg, #059669, #10b981);
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.72rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        box-shadow: 0 3px 8px rgba(16, 185, 129, 0.4);
+        white-space: nowrap;
+    }
+
+    .pill-trot {
+        background: linear-gradient(135deg, #d97706, #f59e0b);
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 0.72rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        box-shadow: 0 3px 8px rgba(245, 158, 11, 0.4);
+        white-space: nowrap;
+    }
+
+    .pill-hold {
+        background: linear-gradient(135deg, #be123c, #f43f5e);
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.68rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        box-shadow: 0 3px 10px rgba(244, 63, 94, 0.55);
+        animation: holdPulse 1.8s infinite;
+        white-space: nowrap;
+    }
+
+    @@keyframes holdPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
+        60% { box-shadow: 0 0 0 7px rgba(244, 63, 94, 0); }
+    }
+
+    .located-pin {
+        position: absolute;
+        top: -22px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #facc15;
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 0.68rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        box-shadow: 0 4px 12px rgba(250, 204, 21, 0.65);
+        white-space: nowrap;
+        animation: bouncePin 1s infinite;
+    }
+
+    @@keyframes bouncePin {
+        0%, 100% { transform: translate(-50%, 0); }
+        50% { transform: translate(-50%, -5px); }
+    }
+
+    .node-title {
+        color: #f8fafc;
+        font-weight: 700;
+        font-size: 0.74rem;
+        text-align: center;
+        line-height: 1.2;
+        margin-top: 4px;
+        max-width: 146px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .node-sub {
+        color: #94a3b8;
+        font-size: 0.64rem;
+        font-family: 'Fira Code', monospace;
+        margin-top: 2px;
+        text-align: center;
+    }
+
+    .map-overlay-toolbar {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(15, 23, 42, 0.88);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        padding: 6px 10px;
+        border-radius: 12px;
+    }
+
+    .map-legend-overlay {
+        position: absolute;
+        bottom: 14px;
+        left: 14px;
+        z-index: 50;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        background: rgba(15, 23, 42, 0.88);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        padding: 7px 14px;
+        border-radius: 12px;
+        color: #e2e8f0;
+        font-size: 0.74rem;
+    }
+
+    .map-locator-overlay {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(15, 23, 42, 0.88);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        padding: 6px 10px;
+        border-radius: 12px;
+    }
+
+</style>
+
+<div class="container-fluid px-3 px-lg-4 py-3">
+
+    <div class="wip-hero">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                    <span class="badge bg-info bg-opacity-25 text-white border border-info border-opacity-50 px-3 py-1 rounded-pill">
+                        🏭 Shopfloor Management · WIP Control
+                    </span>
+                    @if (res.IsPreviewMode)
+                    {
+                        <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold">
+                            ⚠️ Preview Layout
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 px-3 py-1 rounded-pill">
+                            🟢 Live CI_LiveWIP Connected · Last Sync: @(res.LastSyncDate?.ToString("dd MMM yyyy HH:mm") ?? "-")
+                        </span>
+                    }
+                </div>
+                <h1 class="h3 fw-bold text-white mb-0">3D Shopfloor WIP Tracking &amp; Control Map</h1>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button"
+                        class="btn-wip-bell @(res.StalePoCount30Days > 0 ? "has-stale" : "")"
+                        onclick="openStalePoModal();"
+                        title="Notifikasi PO lama yang belum closed (≥ 30 hari tanpa pergerakan)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2zm.995-14.901a1 1 0 1 0-1.99 0A5.002 5.002 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901z"/>
+                    </svg>
+                    <span>PO Lama</span>
+                    <span id="staleBellBadge" class="bell-badge @(res.StalePoCount30Days > 0 ? "bell-pulse" : "bg-secondary")">
+                        @res.StalePoCount30Days
+                    </span>
+                </button>
+                <a asp-page="/Shopfloor/Index"
+                   asp-page-handler="ExportExcel"
+                   asp-route-Filter.Division="@f.Division"
+                   asp-route-Filter.DeviceCode="@f.DeviceCode"
+                   asp-route-Filter.StatusFilter="@f.StatusFilter"
+                   asp-route-Filter.SearchTerm="@f.SearchTerm"
+                   class="btn btn-success btn-sm shadow-sm fw-semibold d-inline-flex align-items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                        <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
+                    </svg>
+                    Export WIP Excel
+                </a>
+                <button type="button" class="btn btn-outline-light btn-sm shadow-sm" onclick="location.reload()">
+                    🔄 Refresh Map
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 border-start border-4 border-primary">
+                <span class="text-muted small fw-bold text-uppercase">Total Live WIP (L)</span>
+                <h3 class="fw-bold text-dark mb-0">@res.TotalWipQty.ToString("N0") <small class="fs-6 text-muted fw-normal">pcs</small></h3>
+                <span class="small text-muted">@res.TotalLots.ToString("N0") active lots · @res.ActivePoCount POs · @res.ActiveStationsCount stations</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 border-start border-4 border-success">
+                <span class="text-muted small fw-bold text-uppercase">In-Process (TRIN · Machine)</span>
+                <h3 class="fw-bold text-success mb-0">@res.InProcessQty.ToString("N0") <small class="fs-6 text-muted fw-normal">pcs</small></h3>
+                <span class="small text-muted">@res.InProcessLots.ToString("N0") lots actively running at Current Process</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 border-start border-4 border-warning">
+                <span class="text-muted small fw-bold text-uppercase">WIP Rack Queue (TROT · Next)</span>
+                <h3 class="fw-bold text-warning mb-0">@res.QueueQty.ToString("N0") <small class="fs-6 text-muted fw-normal">pcs</small></h3>
+                <span class="small text-muted">@res.QueueLots.ToString("N0") lots waiting on WIP racks for Next Process</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 border-start border-4 border-danger">
+                <span class="text-muted small fw-bold text-uppercase">Blocked / Hold (HOLD)</span>
+                <h3 class="fw-bold text-danger mb-0">@res.HoldQty.ToString("N0") <small class="fs-6 text-muted fw-normal">pcs</small></h3>
+                <span class="small text-muted">@res.HoldLots.ToString("N0") lots held at Current Process · Max Age: @res.MaxAgingHours.ToString("N1")h</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-3">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">Division</label>
+                    <select asp-for="Filter.Division" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="All">All Divisions</option>
+                        <option value="AIS">AIS (Detection)</option>
+                        <option value="MLS">MLS (Lighting)</option>
+                        <option value="OPTIC">OPTIC (Vision)</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">WIP Status</label>
+                    <select asp-for="Filter.StatusFilter" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="All">All (TRIN + TROT + HOLD)</option>
+                        <option value="TRIN">TRIN (In-Process Machine)</option>
+                        <option value="TROT">TROT (WIP Rack Queue)</option>
+                        <option value="HOLD">HOLD (Blocked)</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">Device Code</label>
+                    <select asp-for="Filter.DeviceCode" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Active Devices (@res.AvailableDevices.Count)</option>
+                        @foreach (var dev in res.AvailableDevices)
+                        {
+                            <option value="@dev">@dev</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-bold text-muted text-uppercase mb-1">Search PO / SerialPaper / Process</label>
+                    <input type="text" asp-for="Filter.SearchTerm" class="form-control form-control-sm" placeholder="e.g. PO450100, Wire Bond..." />
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">Apply</button>
+                    <a asp-page="/Shopfloor/Index" class="btn btn-outline-secondary btn-sm">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+        <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="fw-bold text-dark mb-0">🗺️ Shopfloor WIP Map</h5>
+                <p class="text-muted small mb-0">
+                    Click any <strong>3D Machine Station</strong> or <strong>3D WIP Storage Rack</strong> to inspect PO numbers, Serial Papers, Qty, and Aging. Drag to pan, scroll/buttons to zoom.
+                </p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <label class="small text-muted fw-semibold mb-0">Stations / Aisle:</label>
+                <select id="selStationsPerAisle" class="form-select form-select-sm" style="width: 75px;" onchange="render3DLabyrinthMap();">
+                    <option value="3" selected>3</option>
+                    <option value="4">4</option>
+                    <option value="2">2</option>
+                </select>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="map-viewport" id="mapViewport">
+
+                <div class="map-locator-overlay">
+                    <span class="text-info small fw-bold">📍 Locate:</span>
+                    <input type="text" id="mapLocatorInput" class="form-control form-control-sm bg-dark text-white border-secondary"
+                           style="width: 190px; font-size: 0.78rem;" placeholder="PO / SerialPaper / Device..." oninput="locateOnMap(this.value);" />
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 text-white" onclick="clearMapLocator();">✕</button>
+                    <span id="mapLocatorCount" class="badge bg-warning text-dark d-none" style="font-size: 0.7rem;"></span>
+                </div>
+
+                <div class="map-overlay-toolbar">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" id="btnMode3D" class="btn btn-info fw-bold" onclick="setCameraMode('3d');">🧊 3D</button>
+                        <button type="button" id="btnMode2D" class="btn btn-outline-light" onclick="setCameraMode('2d');">📐 2D</button>
+                    </div>
+                    <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="zoomMap(0.12);" title="Zoom In">＋</button>
+                    <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="zoomMap(-0.12);" title="Zoom Out">－</button>
+                    <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="resetCamera();" title="Reset 3D View">⟲</button>
+                </div>
+
+                <div class="map-camera mode-3d" id="mapCamera">
+                    <div class="iso-floor-slab" id="isoFloorSlab">
+                        <div class="floor-corner-tag">▶ LINE ENTRY · RAW / LOADING</div>
+                        <div class="labyrinth-aisles" id="labyrinthContainer"></div>
+                        <div class="floor-exit-tag">FINISHED GOODS / PACKING EXIT ▶</div>
+                    </div>
+                </div>
+
+                <div class="map-legend-overlay">
+                    <span class="d-inline-flex align-items-center gap-1"><span class="pill-trot">WIP RACK</span> TROT Queue (Next Process)</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="pill-trin">TRIN</span> Running in Machine (Current)</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="pill-hold">HOLD</span> Blocked at Current Process</span>
+                    <span class="text-white-50">· Click any rack/machine for PO details</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="fw-bold text-dark mb-0">📋 Live WIP </h5>
+                <p class="text-muted small mb-0">Showing up to 250 active WIP lots ordered by process sequence and longest aging</p>
+            </div>
+            <span class="badge bg-secondary bg-opacity-10 text-secondary px-3 py-2 rounded-pill">
+                @res.Lots.Count.ToString("N0") active lots
+            </span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
+                <table class="table table-hover table-striped align-middle mb-0 small">
+                    <thead class="table-dark sticky-top">
+                        <tr>
+                            <th class="ps-3">Div</th>
+                            <th>PO Number</th>
+                            <th>Serial Paper</th>
+                            <th>Device Code</th>
+                            <th class="text-center">Status</th>
+                            <th>WIP Location (Effective Process)</th>
+                            <th>WIP Placement</th>
+                            <th class="text-end">WIP Qty</th>
+                            <th class="text-end">Aging (Hrs)</th>
+                            <th class="pe-3">Hold Info</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var lot in res.Lots.Take(250))
+                        {
+                            var stBadge = lot.TransStatus == "TRIN" ? "bg-success"
+                                : (lot.TransStatus == "TROT" ? "bg-warning text-dark" : "bg-danger");
+                            var placeLabel = lot.TransStatus == "TROT" ? "🟡 WIP Rack (Next)"
+                                : (lot.TransStatus == "HOLD" ? "🔴 Blocked (Current)" : "🟢 Machine (Current)");
+                            <tr>
+                                <td class="ps-3"><span class="badge bg-light text-dark border">@lot.Division</span></td>
+                                <td class="font-monospace fw-bold">@lot.PONumber</td>
+                                <td class="font-monospace text-muted">@lot.SerialPaperNo</td>
+                                <td class="font-monospace">@lot.DeviceCode</td>
+                                <td class="text-center"><span class="badge @stBadge">@lot.TransStatus</span></td>
+                                <td>
+                                    <div class="fw-semibold">@lot.EffectiveProcName</div>
+                                    <div class="text-muted font-monospace" style="font-size:0.72rem;">@lot.EffectiveProcess (Seq @lot.EffectiveProcSeq)</div>
+                                </td>
+                                <td>@placeLabel</td>
+                                <td class="text-end fw-bold font-monospace">@lot.WipQty.ToString("N0")</td>
+                                <td class="text-end font-monospace @(lot.AgingHours >= 24 ? "text-danger fw-bold" : "")">@lot.AgingHours.ToString("N1")h</td>
+                                <td class="pe-3">
+                                    @if (lot.TransStatus == "HOLD")
+                                    {
+                                        <span class="text-danger fw-semibold">@(string.IsNullOrEmpty(lot.HoldRemark) ? "On Hold" : lot.HoldRemark)</span>
+                                        @if (!string.IsNullOrEmpty(lot.HoldEng))
+                                        {
+                                            <div class="text-muted" style="font-size:0.7rem;">PIC: @lot.HoldEng</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="stationInspectorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header text-white p-3" id="inspectorModalHeader" style="background: linear-gradient(135deg, #0f172a, #0e7490);">
+                <div>
+                    <span class="badge bg-light text-dark mb-1" id="inspTypeBadge">3D MACHINE STATION</span>
+                    <h5 class="modal-title fw-bold mb-0" id="inspTitle">Station Name</h5>
+                    <div class="small text-white-50 font-monospace" id="inspSubtitle">ProcCode · Seq</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="row g-3 mb-3 text-center">
+                    <div class="col-4">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-warning">
+                            <div class="small text-muted fw-bold text-uppercase">WIP Rack Queue (TROT)</div>
+                            <div class="fs-4 fw-bold text-warning" id="inspQueueQty">0 pcs</div>
+                            <div class="small text-muted" id="inspQueueLots">0 lots</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-success">
+                            <div class="small text-muted fw-bold text-uppercase">In-Process (TRIN)</div>
+                            <div class="fs-4 fw-bold text-success" id="inspTrinQty">0 pcs</div>
+                            <div class="small text-muted" id="inspTrinLots">0 lots</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-danger">
+                            <div class="small text-muted fw-bold text-uppercase">Blocked (HOLD)</div>
+                            <div class="fs-4 fw-bold text-danger" id="inspHoldQty">0 pcs</div>
+                            <div class="small text-muted" id="inspHoldLots">0 lots</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="btn-group btn-group-sm mb-3" role="group">
+                    <button type="button" class="btn btn-dark" id="tabBtnAll" onclick="filterInspectorLots('ALL');">All Lots</button>
+                    <button type="button" class="btn btn-outline-warning text-dark" id="tabBtnTrot" onclick="filterInspectorLots('TROT');">🟡 WIP Rack (TROT)</button>
+                    <button type="button" class="btn btn-outline-success" id="tabBtnTrin" onclick="filterInspectorLots('TRIN');">🟢 Machine (TRIN)</button>
+                    <button type="button" class="btn btn-outline-danger" id="tabBtnHold" onclick="filterInspectorLots('HOLD');">🔴 Blocked (HOLD)</button>
+                </div>
+
+                <div class="table-responsive bg-white rounded-3 shadow-sm">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>PO Number</th>
+                                <th>Serial Paper</th>
+                                <th>Device Code</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end">WIP Qty</th>
+                                <th>Last Move</th>
+                                <th class="text-end">Aging</th>
+                                <th>Hold Remark / PIC</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inspLotsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="stalePoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header text-white p-3" style="background: linear-gradient(135deg, #7c2d12, #b45309);">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-warning text-dark fw-bold">🔔 NOTIFIKASI PO LAMA BELUM CLOSED</span>
+                        <span class="badge bg-dark bg-opacity-50 text-white" id="staleThresholdBadge">Umur ≥ 30 Hari</span>
+                    </div>
+                    <h5 class="modal-title fw-bold mb-0">Daftar PO Lama Masih Terbuka (FinishDate IS NULL &amp; Belum SAP Confirm)</h5>
+                    <div class="small text-white-50">
+                        Status <span class="font-monospace text-warning">FNSH</span> (proses selesai) sudah otomatis dikecualikan. Gunakan daftar ini untuk verifikasi / closing PO lama bersama PPIC &amp; Produksi.
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+
+                <div class="row g-3 mb-3 text-center">
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-danger">
+                            <div class="small text-muted fw-bold text-uppercase">PO Belum Closed</div>
+                            <div class="fs-4 fw-bold text-danger" id="staleKpiPoCount">0</div>
+                            <div class="small text-muted">Unique PO Number</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-warning">
+                            <div class="small text-muted fw-bold text-uppercase">Total Lot (SP)</div>
+                            <div class="fs-4 fw-bold text-warning" id="staleKpiLotCount">0</div>
+                            <div class="small text-muted">Serial Papers terbuka</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-primary">
+                            <div class="small text-muted fw-bold text-uppercase">Qty Tertahan</div>
+                            <div class="fs-4 fw-bold text-primary" id="staleKpiQty">0 pcs</div>
+                            <div class="small text-muted">Total WIP di PO lama</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-dark">
+                            <div class="small text-muted fw-bold text-uppercase">Umur Tertua</div>
+                            <div class="fs-4 fw-bold text-dark" id="staleKpiMaxDays">0 hari</div>
+                            <div class="small text-muted">Sejak transaksi terakhir</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Stale PO threshold">
+                        <button type="button" class="btn btn-outline-secondary" id="btnStale14" onclick="setStaleThreshold(14);">≥ 14 Hari</button>
+                        <button type="button" class="btn btn-warning text-dark fw-bold" id="btnStale30" onclick="setStaleThreshold(30);">≥ 30 Hari</button>
+                        <button type="button" class="btn btn-outline-secondary" id="btnStale60" onclick="setStaleThreshold(60);">≥ 60 Hari</button>
+                        <button type="button" class="btn btn-outline-secondary" id="btnStale90" onclick="setStaleThreshold(90);">≥ 90 Hari</button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-grow-1 justify-content-end">
+                        <input type="text" id="stalePoSearchInput" class="form-control form-control-sm"
+                               style="max-width: 260px;" placeholder="Cari PO / Device / Process..."
+                               oninput="renderStalePoTable();" />
+                        <button type="button" class="btn btn-success btn-sm fw-semibold text-nowrap" onclick="exportStalePosCsv();">
+                            📥 Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive bg-white rounded-3 shadow-sm" style="max-height: 420px; overflow-y: auto;">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-dark sticky-top">
+                            <tr>
+                                <th class="ps-3">Div</th>
+                                <th>PO Number</th>
+                                <th>Device Code</th>
+                                <th class="text-center">Lots</th>
+                                <th>Proses Terakhir</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end">WIP Qty</th>
+                                <th>Transaksi Terakhir</th>
+                                <th class="text-end">Umur</th>
+                                <th class="text-center pe-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stalePoTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const mapPayload = @Html.Raw(Model.Result.MapPayloadJson);
+    const stalePosData = @Html.Raw(Model.Result.StalePosPayloadJson);
+    let currentStaleThresholdDays = @Model.Result.StalePoDefaultThresholdDays;
+    let currentViewMode = '3d';
+    let camScale = 0.92;
+    let camPanX = 0;
+    let camPanY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let activeInspectorStation = null;
+
+    function build3DRackSvg(queueQty, maxQueueQty) {
+        const ratio = maxQueueQty > 0 ? Math.min(1, queueQty / maxQueueQty) : 0;
+        const fillTier1 = queueQty > 0;
+        const fillTier2 = ratio >= 0.30;
+        const fillTier3 = ratio >= 0.65;
+
+        const boxRow = (yOff, active) => active ? `
+            <g transform="translate(0, ${yOff})">
+                <polygon points="24,26 42,18 58,25 40,33" fill="#fbbf24" stroke="#92400e" stroke-width="0.9"/>
+                <polygon points="24,26 40,33 40,42 24,35" fill="#d97706" stroke="#92400e" stroke-width="0.9"/>
+                <polygon points="40,33 58,25 58,34 40,42" fill="#b45309" stroke="#92400e" stroke-width="0.9"/>
+                <polygon points="46,16 62,9 76,15 60,22" fill="#38bdf8" stroke="#0c4a6e" stroke-width="0.9"/>
+                <polygon points="46,16 60,22 60,30 46,24" fill="#0284c7" stroke="#0c4a6e" stroke-width="0.9"/>
+                <polygon points="60,22 76,15 76,23 60,30" fill="#0369a1" stroke="#0c4a6e" stroke-width="0.9"/>
+            </g>` : '';
+
+        return `
+        <svg viewBox="0 0 100 84" width="90" height="76" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="14,68 52,50 88,65 50,82" fill="rgba(0,0,0,0.45)"/>
+            <line x1="52" y1="10" x2="52" y2="54" stroke="#64748b" stroke-width="2.5"/>
+            <line x1="82" y1="22" x2="82" y2="66" stroke="#64748b" stroke-width="2.5"/>
+            <polygon points="18,62 52,47 82,59 48,74" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+            ${boxRow(22, fillTier1)}
+            <polygon points="18,44 52,29 82,41 48,56" fill="#475569" stroke="#cbd5e1" stroke-width="1"/>
+            ${boxRow(4, fillTier2)}
+            <polygon points="18,26 52,11 82,23 48,38" fill="#64748b" stroke="#e2e8f0" stroke-width="1"/>
+            ${boxRow(-14, fillTier3)}
+            <line x1="18" y1="22" x2="18" y2="66" stroke="#cbd5e1" stroke-width="2.6"/>
+            <line x1="48" y1="34" x2="48" y2="78" stroke="#f1f5f9" stroke-width="2.8"/>
+        </svg>`;
+    }
+
+    function build3DMachineSvg(iconType, hasTrin, hasHold) {
+        const statusColor = hasHold ? '#f43f5e' : (hasTrin ? '#10b981' : '#64748b');
+        const accentMap = {
+            sawing:    { top: '#38bdf8', left: '#0284c7', right: '#0369a1' },
+            dieattach: { top: '#60a5fa', left: '#2563eb', right: '#1d4ed8' },
+            wirebond:  { top: '#818cf8', left: '#4f46e5', right: '#3730a3' },
+            oven:      { top: '#fb923c', left: '#ea580c', right: '#9a3412' },
+            weld:      { top: '#f472b6', left: '#db2777', right: '#9d174d' },
+            smt:       { top: '#2dd4bf', left: '#0d9488', right: '#115e59' },
+            test:      { top: '#a78bfa', left: '#7c3aed', right: '#5b21b6' },
+            inspect:   { top: '#34d399', left: '#059669', right: '#065f46' },
+            pack:      { top: '#fbbf24', left: '#d97706', right: '#92400e' },
+            generic:   { top: '#38bdf8', left: '#0284c7', right: '#075985' }
+        };
+        const pal = accentMap[iconType] || accentMap.generic;
+
+        return `
+        <svg viewBox="0 0 110 88" width="104" height="84" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="10,70 55,48 100,68 55,86" fill="rgba(0,0,0,0.48)"/>
+            <polygon points="16,58 55,40 94,58 55,76" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+            <polygon points="16,58 55,76 55,84 16,66" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+            <polygon points="55,76 94,58 94,66 55,84" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+            <polygon points="22,34 55,18 88,34 55,50" fill="${pal.top}" stroke="#e2e8f0" stroke-width="1"/>
+            <polygon points="22,34 55,50 55,74 22,58" fill="${pal.left}" stroke="#0f172a" stroke-width="0.9"/>
+            <polygon points="55,50 88,34 88,58 55,74" fill="${pal.right}" stroke="#0f172a" stroke-width="0.9"/>
+            <polygon points="28,42 49,52 49,64 28,54" fill="#0f172a" opacity="0.82"/>
+            <polygon points="30,44 47,52 47,56 30,48" fill="#38bdf8" opacity="0.55"/>
+            <polygon points="62,50 82,40 82,52 62,62" fill="#0f172a" stroke="#94a3b8" stroke-width="0.8"/>
+            <line x1="65" y1="53" x2="78" y2="46" stroke="#38bdf8" stroke-width="1.6"/>
+            <line x1="65" y1="57" x2="74" y2="52" stroke="#10b981" stroke-width="1.4"/>
+            <polygon points="40,22 55,15 70,22 55,29" fill="#e2e8f0" stroke="#64748b" stroke-width="0.8"/>
+            <polygon points="40,22 55,29 55,36 40,29" fill="#94a3b8"/>
+            <polygon points="55,29 70,22 70,29 55,36" fill="#64748b"/>
+            <line x1="55" y1="15" x2="55" y2="6" stroke="#cbd5e1" stroke-width="2"/>
+            <circle cx="55" cy="5" r="4.5" fill="${statusColor}" stroke="#ffffff" stroke-width="1.2"/>
+        </svg>`;
+    }
+
+    function formatQty(val) {
+        return Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+    }
+
+    // 3D Isometric Labyrinth Map renderer
+    function render3DLabyrinthMap() {
+        const container = document.getElementById('labyrinthContainer');
+        if (!container) return;
+        const stations = (mapPayload && mapPayload.stations) ? mapPayload.stations : [];
+
+        if (stations.length === 0) {
+            container.innerHTML = `<div class="text-center text-white-50 py-5 px-4">No active WIP stations match the current filter.</div>`;
+            return;
+        }
+
+        const perAisle = parseInt(document.getElementById('selStationsPerAisle')?.value || '3', 10);
+        const maxQueueQty = Math.max(1, ...stations.map(s => Number(s.queueQty || 0)));
+
+        let html = '';
+        const aisleCount = Math.ceil(stations.length / perAisle);
+
+        for (let a = 0; a < aisleCount; a++) {
+            const slice = stations.slice(a * perAisle, (a + 1) * perAisle);
+            const isReversed = (a % 2 === 1);
+            const arrowChar = isReversed ? '◀' : '▶';
+            const aisleZone = [...new Set(slice.map(s => s.area).filter(Boolean))].join(' / ') || 'PROD';
+
+            html += `<div class="aisle-wrapper">`;
+            html += `<div class="aisle-lane ${isReversed ? 'reverse-flow' : ''}">`;
+            html += `<span class="aisle-label">AISLE ${a + 1} · ${aisleZone} (${isReversed ? 'Right → Left' : 'Left → Right'})</span>`;
+
+            slice.forEach((st, idxInAisle) => {
+                const globalIdx = a * perAisle + idxInAisle;
+                const searchTokens = [
+                    st.procCode, st.procName, ...(st.topDevices || []),
+                    ...(st.lots || []).flatMap(l => [l.poNumber, l.serialPaperNo, l.deviceCode])
+                ].join(' ').toLowerCase();
+
+                const rackEmptyCls = st.queueQty <= 0 ? 'rack-empty' : '';
+                html += `
+                    <div class="iso-node node-rack ${rackEmptyCls}"
+                         data-station-idx="${globalIdx}"
+                         data-node-kind="RACK"
+                         data-search="${searchTokens.replace(/"/g, '&quot;')}"
+                         onclick="openStationInspector(${globalIdx}, 'TROT');"
+                         title="Click to inspect WIP Rack Queue (TROT) waiting for ${st.procName}">
+                        <div class="ground-shadow"></div>
+                        <div class="standing-3d-unit">
+                            <div class="qty-billboard">
+                                <span class="pill-trot">📦 ${formatQty(st.queueQty)} pcs</span>
+                            </div>
+                            ${build3DRackSvg(st.queueQty, maxQueueQty)}
+                        </div>
+                        <div class="node-title">WIP Rack</div>
+                        <div class="node-sub">${st.queueLots} lot(s) · TROT</div>
+                    </div>`;
+
+                html += `<div class="flow-connector">${arrowChar}</div>`;
+
+                const hasHoldCls = st.holdQty > 0 ? 'has-hold' : '';
+                const machHealthParts = [];
+                if (st.inprMachines > 0) machHealthParts.push(`<span style="color:#4ade80;">●${st.inprMachines} INPR</span>`);
+                if (st.byofMachines > 0) machHealthParts.push(`<span style="color:#fbbf24;">●${st.byofMachines} BYOF</span>`);
+                if (st.downMachines > 0) machHealthParts.push(`<span style="color:#f87171;">●${st.downMachines} DOWN</span>`);
+                const machHealthLine = machHealthParts.length > 0
+                    ? `<div class="node-sub" style="margin-top:2px;">${machHealthParts.join(' · ')}</div>`
+                    : '';
+                html += `
+                    <div class="iso-node node-machine ${hasHoldCls}"
+                         data-station-idx="${globalIdx}"
+                         data-node-kind="MACHINE"
+                         data-search="${searchTokens.replace(/"/g, '&quot;')}"
+                         onclick="openStationInspector(${globalIdx}, '${st.holdQty > 0 ? 'ALL' : 'TRIN'}');"
+                         title="Click to inspect Machine Station ${st.procName} (TRIN / HOLD)">
+                        <div class="ground-shadow"></div>
+                        <div class="standing-3d-unit">
+                            <div class="qty-billboard">
+                                <span class="pill-trin">⚙️ ${formatQty(st.inProcessQty)} pcs (${st.inProcessLots})</span>
+                                ${st.holdQty > 0 ? `<span class="pill-hold">⛔ HOLD: ${formatQty(st.holdQty)} pcs (${st.holdLots})</span>` : ''}
+                            </div>
+                            ${build3DMachineSvg(st.iconType, st.inProcessQty > 0, st.holdQty > 0)}
+                        </div>
+                        <div class="node-title">${st.procName}</div>
+                        <div class="node-sub">#${st.procSeq} · ${st.procCode} · ${st.machineCount} Mach</div>
+                        ${machHealthLine}
+                    </div>`;
+
+                if (idxInAisle < slice.length - 1) {
+                    html += `<div class="flow-connector">${arrowChar}</div>`;
+                }
+            });
+
+            html += `</div>`;
+
+            if (a < aisleCount - 1) {
+                const turnSide = isReversed ? 'turn-left' : 'turn-right';
+                html += `
+                    <div class="uturn-bridge-row ${turnSide}">
+                        <div class="uturn-pipe">▼<br/><span style="font-size:0.6rem;">FLOW</span></div>
+                    </div>`;
+            }
+
+            html += `</div>`;
+        }
+
+        container.innerHTML = html;
+        applyCameraTransform();
+    }
+
+    function applyCameraTransform() {
+        const cam = document.getElementById('mapCamera');
+        if (!cam) return;
+        if (currentViewMode === '3d') {
+            cam.classList.add('mode-3d');
+            cam.classList.remove('mode-2d');
+            cam.style.transform = `translate(${camPanX}px, ${camPanY}px) scale(${camScale}) rotateX(48deg) rotateZ(-22deg)`;
+        } else {
+            cam.classList.add('mode-2d');
+            cam.classList.remove('mode-3d');
+            cam.style.transform = `translate(${camPanX}px, ${camPanY}px) scale(${camScale}) rotateX(0deg) rotateZ(0deg)`;
+        }
+    }
+
+    function setCameraMode(mode) {
+        currentViewMode = mode;
+        document.getElementById('btnMode3D').className = mode === '3d' ? 'btn btn-info fw-bold' : 'btn btn-outline-light';
+        document.getElementById('btnMode2D').className = mode === '2d' ? 'btn btn-info fw-bold' : 'btn btn-outline-light';
+        applyCameraTransform();
+    }
+
+    function zoomMap(delta) {
+        camScale = Math.max(0.45, Math.min(1.6, camScale + delta));
+        applyCameraTransform();
+    }
+
+    function resetCamera() {
+        camScale = 0.92;
+        camPanX = 0;
+        camPanY = 0;
+        applyCameraTransform();
+    }
+
+    // PO / SerialPaper map locator & station inspector
+    function locateOnMap(query) {
+        const q = (query || '').trim().toLowerCase();
+        const nodes = document.querySelectorAll('.iso-node');
+        const countEl = document.getElementById('mapLocatorCount');
+
+        document.querySelectorAll('.located-pin').forEach(el => el.remove());
+
+        if (!q) {
+            nodes.forEach(n => n.classList.remove('dimmed', 'located-highlight'));
+            if (countEl) countEl.classList.add('d-none');
+            return;
+        }
+
+        let matchCount = 0;
+        nodes.forEach(n => {
+            const hay = n.getAttribute('data-search') || '';
+            if (hay.includes(q)) {
+                n.classList.remove('dimmed');
+                n.classList.add('located-highlight');
+                const pin = document.createElement('div');
+                pin.className = 'located-pin';
+                pin.innerText = '📍 LOCATED';
+                const standUnit = n.querySelector('.standing-3d-unit');
+                (standUnit || n).appendChild(pin);
+                matchCount++;
+            } else {
+                n.classList.add('dimmed');
+                n.classList.remove('located-highlight');
+            }
+        });
+
+        if (countEl) {
+            countEl.innerText = matchCount + ' match(es)';
+            countEl.classList.remove('d-none');
+        }
+    }
+
+    function clearMapLocator() {
+        const inp = document.getElementById('mapLocatorInput');
+        if (inp) inp.value = '';
+        locateOnMap('');
+    }
+
+    function openStationInspector(stationIdx, defaultTab) {
+        const st = mapPayload.stations[stationIdx];
+        if (!st) return;
+        activeInspectorStation = st;
+
+        document.getElementById('inspTypeBadge').innerText = defaultTab === 'TROT'
+            ? '📦 3D WIP STORAGE RACK (QUEUE BEFORE STATION)'
+            : '⚙️ 3D MACHINE PROCESS STATION';
+        document.getElementById('inspTitle').innerText = st.procName;
+        const hasStatusData = (st.inprMachines + st.idleMachines + st.byofMachines + st.downMachines) > 0;
+        const statusSummary = hasStatusData
+            ? ` [INPR: ${st.inprMachines} · IDLE: ${st.idleMachines} · BYOF: ${st.byofMachines} · DOWN: ${st.downMachines}]`
+            : '';
+        document.getElementById('inspSubtitle').innerText = `${st.procCode} · Seq #${st.procSeq} · Area: ${st.area} · ${st.machineCount} Machine(s)${statusSummary}`;
+
+        document.getElementById('inspQueueQty').innerText = formatQty(st.queueQty) + ' pcs';
+        document.getElementById('inspQueueLots').innerText = st.queueLots + ' lot(s)';
+        document.getElementById('inspTrinQty').innerText = formatQty(st.inProcessQty) + ' pcs';
+        document.getElementById('inspTrinLots').innerText = st.inProcessLots + ' lot(s)';
+        document.getElementById('inspHoldQty').innerText = formatQty(st.holdQty) + ' pcs';
+        document.getElementById('inspHoldLots').innerText = st.holdLots + ' lot(s)';
+
+        filterInspectorLots(defaultTab || 'ALL');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('stationInspectorModal')).show();
+    }
+
+    // Stale unclosed PO bell notification modal & CSV export
+    function openStalePoModal() {
+        renderStalePoTable();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('stalePoModal')).show();
+    }
+
+    function setStaleThreshold(days) {
+        currentStaleThresholdDays = days;
+        [14, 30, 60, 90].forEach(d => {
+            const btn = document.getElementById('btnStale' + d);
+            if (!btn) return;
+            btn.className = (d === days)
+                ? 'btn btn-warning text-dark fw-bold'
+                : 'btn btn-outline-secondary';
+        });
+        const badge = document.getElementById('staleThresholdBadge');
+        if (badge) badge.innerText = `Umur ≥ ${days} Hari`;
+        renderStalePoTable();
+    }
+
+    function getFilteredStalePos() {
+        const q = (document.getElementById('stalePoSearchInput')?.value || '').trim().toLowerCase();
+        return (stalePosData || []).filter(p => {
+            if ((p.staleDays || 0) < currentStaleThresholdDays) return false;
+            if (!q) return true;
+            return (p.poNumber || '').toLowerCase().includes(q)
+                || (p.deviceCode || '').toLowerCase().includes(q)
+                || (p.lastProcessCode || '').toLowerCase().includes(q)
+                || (p.lastProcessName || '').toLowerCase().includes(q)
+                || (p.division || '').toLowerCase().includes(q);
+        });
+    }
+
+    function renderStalePoTable() {
+        const filtered = getFilteredStalePos();
+        const tbody = document.getElementById('stalePoTableBody');
+        if (!tbody) return;
+
+        const totalLots = filtered.reduce((sum, x) => sum + (x.lotCount || 0), 0);
+        const totalQty = filtered.reduce((sum, x) => sum + (Number(x.totalWipQty) || 0), 0);
+        const maxDays = filtered.length > 0 ? Math.max(...filtered.map(x => x.staleDays || 0)) : 0;
+
+        document.getElementById('staleKpiPoCount').innerText = filtered.length.toLocaleString();
+        document.getElementById('staleKpiLotCount').innerText = totalLots.toLocaleString();
+        document.getElementById('staleKpiQty').innerText = formatQty(totalQty) + ' pcs';
+        document.getElementById('staleKpiMaxDays').innerText = maxDays.toLocaleString() + ' hari';
+
+        const thresholdCount = (stalePosData || []).filter(p => (p.staleDays || 0) >= currentStaleThresholdDays).length;
+        const bellBadge = document.getElementById('staleBellBadge');
+        if (bellBadge) {
+            bellBadge.innerText = thresholdCount.toLocaleString();
+        }
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-4">✅ Tidak ada PO lama yang belum closed dengan umur ≥ ${currentStaleThresholdDays} hari.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(p => {
+            const stBadge = p.lastStatus === 'TRIN' ? 'bg-success'
+                : (p.lastStatus === 'TROT' ? 'bg-warning text-dark' : 'bg-danger');
+            const ageCls = p.staleDays >= 90 ? 'bg-danger text-white'
+                : (p.staleDays >= 60 ? 'bg-warning text-dark' : 'bg-secondary text-white');
+            const safePo = (p.poNumber || '').replace(/'/g, "\\'");
+            return `
+                <tr>
+                    <td class="ps-3"><span class="badge bg-light text-dark border">${p.division}</span></td>
+                    <td class="font-monospace fw-bold">${p.poNumber}</td>
+                    <td class="font-monospace">${p.deviceCode}</td>
+                    <td class="text-center"><span class="badge bg-light text-dark border">${p.lotCount}</span></td>
+                    <td>
+                        <div class="fw-semibold">${p.lastProcessName}</div>
+                        <div class="text-muted font-monospace" style="font-size:0.72rem;">${p.lastProcessCode}</div>
+                    </td>
+                    <td class="text-center"><span class="badge ${stBadge}">${p.lastStatus}</span></td>
+                    <td class="text-end fw-bold font-monospace">${formatQty(p.totalWipQty)}</td>
+                    <td class="text-nowrap text-muted">${p.lastActivityDate}</td>
+                    <td class="text-end"><span class="badge ${ageCls}">${p.staleDays} hari</span></td>
+                    <td class="text-center pe-3">
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                                onclick="locateStalePoOnMap('${safePo}');" title="Tampilkan posisi PO ini di Peta 3D">
+                            📍 Locate
+                        </button>
+                    </td>
+                </tr>`;
+        }).join('');
+    }
+
+    function locateStalePoOnMap(poNumber) {
+        const modalEl = document.getElementById('stalePoModal');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+
+        const inp = document.getElementById('mapLocatorInput');
+        if (inp) {
+            inp.value = poNumber;
+            locateOnMap(poNumber);
+            document.getElementById('mapViewport')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    function exportStalePosCsv() {
+        const rows = getFilteredStalePos();
+        if (rows.length === 0) return;
+
+        const headers = ['Division', 'PONumber', 'DeviceCode', 'LotCount', 'LastProcessCode', 'LastProcessName', 'LastStatus', 'TotalWipQty', 'LastActivityDate', 'StartDate', 'StaleDays'];
+        const csvLines = [headers.join(',')];
+        rows.forEach(r => {
+            const vals = [
+                r.division, r.poNumber, r.deviceCode, r.lotCount,
+                r.lastProcessCode, r.lastProcessName, r.lastStatus,
+                r.totalWipQty, r.lastActivityDate, r.startDate, r.staleDays
+            ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+            csvLines.push(vals.join(','));
+        });
+
+        const blob = new Blob([csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        a.download = `Stale_Unclosed_POs_${currentStaleThresholdDays}d_${todayStr}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function filterInspectorLots(statusFilter) {
+        if (!activeInspectorStation) return;
+        const tbody = document.getElementById('inspLotsTableBody');
+        const lots = (activeInspectorStation.lots || []).filter(l =>
+            statusFilter === 'ALL' || l.transStatus === statusFilter
+        );
+
+        ['All', 'Trot', 'Trin', 'Hold'].forEach(k => {
+            const btn = document.getElementById('tabBtn' + k);
+            if (!btn) return;
+            const active = (k.toUpperCase() === statusFilter);
+            btn.classList.toggle('fw-bold', active);
+        });
+
+        if (lots.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">No lots with status ${statusFilter} at this station.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = lots.map(l => {
+            const badge = l.transStatus === 'TRIN' ? 'bg-success'
+                : (l.transStatus === 'TROT' ? 'bg-warning text-dark' : 'bg-danger');
+            const holdInfo = l.transStatus === 'HOLD'
+                ? `<span class="text-danger fw-semibold">${l.holdRemark || 'On Hold'}</span>${l.holdEng ? `<div class="text-muted small">PIC: ${l.holdEng}</div>` : ''}`
+                : '<span class="text-muted">-</span>';
+            return `
+                <tr>
+                    <td class="font-monospace fw-bold">${l.poNumber}</td>
+                    <td class="font-monospace text-muted">${l.serialPaperNo}</td>
+                    <td class="font-monospace">${l.deviceCode}</td>
+                    <td class="text-center"><span class="badge ${badge}">${l.transStatus}</span></td>
+                    <td class="text-end fw-bold font-monospace">${formatQty(l.wipQty)}</td>
+                    <td class="text-nowrap text-muted">${l.currentProcessDate}</td>
+                    <td class="text-end font-monospace ${l.agingHours >= 24 ? 'text-danger fw-bold' : ''}">${Number(l.agingHours).toFixed(1)}h</td>
+                    <td>${holdInfo}</td>
+                </tr>`;
+        }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        render3DLabyrinthMap();
+
+        const vp = document.getElementById('mapViewport');
+        const cam = document.getElementById('mapCamera');
+        if (!vp || !cam) return;
+
+        vp.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.iso-node') || e.target.closest('.map-overlay-toolbar') || e.target.closest('.map-locator-overlay')) return;
+            isDragging = true;
+            cam.classList.add('is-dragging');
+            dragStartX = e.clientX - camPanX;
+            dragStartY = e.clientY - camPanY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            camPanX = e.clientX - dragStartX;
+            camPanY = e.clientY - dragStartY;
+            applyCameraTransform();
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            cam.classList.remove('is-dragging');
+        });
+
+        vp.addEventListener('wheel', (e) => {
+            if (e.ctrlKey || e.shiftKey) {
+                e.preventDefault();
+                zoomMap(e.deltaY < 0 ? 0.08 : -0.08);
+            }
+        }, { passive: false });
+    });
+
+</script>
+}
