@@ -485,6 +485,7 @@ RelationDB.txt
 DB.txt
 timesoft.txt
 *_DB.txt
+error*.txt
 *.bak
 CI-LSS
 *.xlsx

@@ -128,24 +128,25 @@ DROP TABLE #Stage_Product;",
         dt.Columns.Add("ProcGroupName", typeof(string));
         dt.Columns.Add("ProcessAreaCode", typeof(string));
 
-        string areaExpr = string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase)
-            ? "COALESCE(NULLIF(LTRIM(RTRIM(ProcessAreaCode)), ''), 'MLS')"
-            : $"'{source.Division}'";
-
-        string sql = $@"
-IF OBJECT_ID('dmProcessGroup', 'U') IS NOT NULL
-BEGIN
-    SELECT
-        LTRIM(RTRIM(ProcGroupCode)) AS ProcGroupCode,
-        COALESCE(NULLIF(LTRIM(RTRIM(ProcGroupName)), ''), LTRIM(RTRIM(ProcGroupCode))) AS ProcGroupName,
-        {areaExpr} AS ProcessAreaCode
-    FROM dmProcessGroup WITH (NOLOCK)
-    WHERE ProcGroupCode IS NOT NULL AND LTRIM(RTRIM(ProcGroupCode)) <> '';
-END";
-
         using (var conn = new SqlConnection(source.ConnectionString))
         {
             await conn.OpenAsync(ct);
+            var cols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmProcessGroup", ct);
+            if (!cols.Contains("ProcGroupCode")) return 0;
+
+            string nameExpr = cols.Contains("ProcGroupName")
+                ? "COALESCE(NULLIF(LTRIM(RTRIM(ProcGroupName)), ''), LTRIM(RTRIM(ProcGroupCode)))"
+                : "LTRIM(RTRIM(ProcGroupCode))";
+            string areaExpr = SourceSchemaHelper.CoalesceStringCols(cols, "", source.Division, "ProcessAreaCode", "ProcAreaCode", "Area");
+
+            string sql = $@"
+SELECT
+    LTRIM(RTRIM(ProcGroupCode)) AS ProcGroupCode,
+    {nameExpr} AS ProcGroupName,
+    {areaExpr} AS ProcessAreaCode
+FROM dmProcessGroup WITH (NOLOCK)
+WHERE ProcGroupCode IS NOT NULL AND LTRIM(RTRIM(ProcGroupCode)) <> '';";
+
             using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 120 };
             using var rdr = await cmd.ExecuteReaderAsync(ct);
             while (await rdr.ReadAsync(ct))
@@ -194,26 +195,29 @@ DROP TABLE #Stage_ProcGroup;",
         dt.Columns.Add("ProcGroupCode", typeof(string));
         dt.Columns.Add("Area", typeof(string));
 
-        string areaExpr = string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase)
-            ? "COALESCE(NULLIF(LTRIM(RTRIM(Area)), ''), 'MLS')"
-            : $"COALESCE(NULLIF(LTRIM(RTRIM(ProcAreaCode)), ''), '{source.Division}')";
-
-        string sql = $@"
-IF OBJECT_ID('dmProcess', 'U') IS NOT NULL
-BEGIN
-    SELECT
-        LTRIM(RTRIM(ProcCode)) AS ProcCode,
-        COALESCE(NULLIF(LTRIM(RTRIM(ProcName)), ''), LTRIM(RTRIM(ProcCode))) AS ProcName,
-        ISNULL(ProcSeq, 0) AS ProcSeq,
-        NULLIF(LTRIM(RTRIM(ProcGroupCode)), '') AS ProcGroupCode,
-        {areaExpr} AS Area
-    FROM dmProcess WITH (NOLOCK)
-    WHERE ProcCode IS NOT NULL AND LTRIM(RTRIM(ProcCode)) <> '';
-END";
-
         using (var conn = new SqlConnection(source.ConnectionString))
         {
             await conn.OpenAsync(ct);
+            var cols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmProcess", ct);
+            if (!cols.Contains("ProcCode")) return 0;
+
+            string nameExpr = cols.Contains("ProcName")
+                ? "COALESCE(NULLIF(LTRIM(RTRIM(ProcName)), ''), LTRIM(RTRIM(ProcCode)))"
+                : "LTRIM(RTRIM(ProcCode))";
+            string seqExpr = cols.Contains("ProcSeq") ? "ISNULL(ProcSeq, 0)" : "CAST(0 AS INT)";
+            string groupExpr = cols.Contains("ProcGroupCode") ? "NULLIF(LTRIM(RTRIM(ProcGroupCode)), '')" : "CAST(NULL AS NVARCHAR(100))";
+            string areaExpr = SourceSchemaHelper.CoalesceStringCols(cols, "", source.Division, "Area", "ProcAreaCode");
+
+            string sql = $@"
+SELECT
+    LTRIM(RTRIM(ProcCode)) AS ProcCode,
+    {nameExpr} AS ProcName,
+    {seqExpr} AS ProcSeq,
+    {groupExpr} AS ProcGroupCode,
+    {areaExpr} AS Area
+FROM dmProcess WITH (NOLOCK)
+WHERE ProcCode IS NOT NULL AND LTRIM(RTRIM(ProcCode)) <> '';";
+
             using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 120 };
             using var rdr = await cmd.ExecuteReaderAsync(ct);
             while (await rdr.ReadAsync(ct))
@@ -273,34 +277,33 @@ DROP TABLE #Stage_Process;",
         dt.Columns.Add("MachineHour", typeof(double));
         dt.Columns.Add("ScrapCostYield", typeof(double));
 
-        bool isMls = string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase);
-        bool isAis = string.Equals(source.Division, "AIS", StringComparison.OrdinalIgnoreCase);
-
-        string laborExpr = isMls ? "CAST(ISNULL(LaborHour, 0) AS FLOAT)" : "CAST(0 AS FLOAT)";
-        string taktExpr = isMls ? "CAST(TAKTTime AS FLOAT)" : "CAST(NULL AS FLOAT)";
-        string machExpr = isMls ? "CAST(MachineHour AS FLOAT)" : "CAST(NULL AS FLOAT)";
-        string scrapExpr = (isMls || isAis) ? "CAST(ScrapCostYield AS FLOAT)" : "CAST(NULL AS FLOAT)";
-
-        string sql = $@"
-IF OBJECT_ID('dmDeviceProcess', 'U') IS NOT NULL
-BEGIN
-    SELECT
-        LTRIM(RTRIM(DeviceCode)) AS DeviceCode,
-        Seq,
-        LTRIM(RTRIM(ProcCode)) AS ProcCode,
-        {laborExpr} AS LaborHour,
-        CAST(LimitReject AS FLOAT) AS LimitReject,
-        {taktExpr} AS TAKTTime,
-        {machExpr} AS MachineHour,
-        {scrapExpr} AS ScrapCostYield
-    FROM dmDeviceProcess WITH (NOLOCK)
-    WHERE DeviceCode IS NOT NULL AND LTRIM(RTRIM(DeviceCode)) <> ''
-      AND ProcCode IS NOT NULL AND LTRIM(RTRIM(ProcCode)) <> '';
-END";
-
         using (var conn = new SqlConnection(source.ConnectionString))
         {
             await conn.OpenAsync(ct);
+            var cols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmDeviceProcess", ct);
+            if (!cols.Contains("DeviceCode") || !cols.Contains("ProcCode")) return 0;
+
+            string seqExpr = cols.Contains("Seq") ? "Seq" : "CAST(0 AS INT)";
+            string laborExpr = cols.Contains("LaborHour") ? "CAST(ISNULL(LaborHour, 0) AS FLOAT)" : "CAST(0 AS FLOAT)";
+            string limitExpr = cols.Contains("LimitReject") ? "CAST(LimitReject AS FLOAT)" : "CAST(NULL AS FLOAT)";
+            string taktExpr = cols.Contains("TAKTTime") ? "CAST(TAKTTime AS FLOAT)" : "CAST(NULL AS FLOAT)";
+            string machExpr = cols.Contains("MachineHour") ? "CAST(MachineHour AS FLOAT)" : "CAST(NULL AS FLOAT)";
+            string scrapExpr = cols.Contains("ScrapCostYield") ? "CAST(ScrapCostYield AS FLOAT)" : "CAST(NULL AS FLOAT)";
+
+            string sql = $@"
+SELECT
+    LTRIM(RTRIM(DeviceCode)) AS DeviceCode,
+    {seqExpr} AS Seq,
+    LTRIM(RTRIM(ProcCode)) AS ProcCode,
+    {laborExpr} AS LaborHour,
+    {limitExpr} AS LimitReject,
+    {taktExpr} AS TAKTTime,
+    {machExpr} AS MachineHour,
+    {scrapExpr} AS ScrapCostYield
+FROM dmDeviceProcess WITH (NOLOCK)
+WHERE DeviceCode IS NOT NULL AND LTRIM(RTRIM(DeviceCode)) <> ''
+  AND ProcCode IS NOT NULL AND LTRIM(RTRIM(ProcCode)) <> '';";
+
             using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 240 };
             using var rdr = await cmd.ExecuteReaderAsync(ct);
             while (await rdr.ReadAsync(ct))
@@ -364,22 +367,29 @@ DROP TABLE #Stage_DevProc;",
         dt.Columns.Add("DeptCode", typeof(string));
         dt.Columns.Add("AreaCode", typeof(string));
 
-        string sql = $@"
-IF OBJECT_ID('dmEmployee', 'U') IS NOT NULL
-BEGIN
-    SELECT
-        LTRIM(RTRIM(BadgeID)) AS BadgeID,
-        COALESCE(NULLIF(LTRIM(RTRIM(Name)), ''), LTRIM(RTRIM(BadgeID))) AS Name,
-        NULLIF(LTRIM(RTRIM(WorkGroup)), '') AS workGroup,
-        COALESCE(NULLIF(LTRIM(RTRIM(DeptCode)), ''), '{source.Division}') AS DeptCode,
-        COALESCE(NULLIF(LTRIM(RTRIM(AreaCode)), ''), '{source.Division}') AS AreaCode
-    FROM dmEmployee WITH (NOLOCK)
-    WHERE BadgeID IS NOT NULL AND LTRIM(RTRIM(BadgeID)) <> '';
-END";
-
         using (var conn = new SqlConnection(source.ConnectionString))
         {
             await conn.OpenAsync(ct);
+            var cols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmEmployee", ct);
+            if (!cols.Contains("BadgeID")) return 0;
+
+            string nameExpr = cols.Contains("Name")
+                ? "COALESCE(NULLIF(LTRIM(RTRIM(Name)), ''), LTRIM(RTRIM(BadgeID)))"
+                : "LTRIM(RTRIM(BadgeID))";
+            string wgExpr = cols.Contains("WorkGroup") ? "NULLIF(LTRIM(RTRIM(WorkGroup)), '')" : "CAST(NULL AS NVARCHAR(100))";
+            string deptExpr = SourceSchemaHelper.CoalesceStringCols(cols, "", source.Division, "DeptCode");
+            string areaExpr = SourceSchemaHelper.CoalesceStringCols(cols, "", source.Division, "AreaCode");
+
+            string sql = $@"
+SELECT
+    LTRIM(RTRIM(BadgeID)) AS BadgeID,
+    {nameExpr} AS Name,
+    {wgExpr} AS workGroup,
+    {deptExpr} AS DeptCode,
+    {areaExpr} AS AreaCode
+FROM dmEmployee WITH (NOLOCK)
+WHERE BadgeID IS NOT NULL AND LTRIM(RTRIM(BadgeID)) <> '';";
+
             using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 120 };
             using var rdr = await cmd.ExecuteReaderAsync(ct);
             while (await rdr.ReadAsync(ct))

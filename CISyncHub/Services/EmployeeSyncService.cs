@@ -69,6 +69,7 @@ END;";
             using (var sourceConn = new SqlConnection(sourceConnStr))
             {
                 await sourceConn.OpenAsync(cancellationToken);
+                // Active employee filter covering Timesoft/BTMTime status flags and termination date
                 const string query = @"
                     SELECT
                         EMP_NO,
@@ -79,12 +80,33 @@ END;";
                         WORKGROUP,
                         PATTERN_CODE
                     FROM EMPLOYEE WITH (NOLOCK)
-                    WHERE TERMINATION_STATUS IS NULL OR LTRIM(RTRIM(TERMINATION_STATUS)) = ''";
+                    WHERE (
+                        TERMINATION_STATUS IS NULL
+                        OR UPPER(LTRIM(RTRIM(TERMINATION_STATUS))) IN ('', 'N', 'NO', '0', 'A')
+                    )
+                    AND (TERMINATION_DATE IS NULL OR TERMINATION_DATE > GETDATE())";
 
                 using var cmd = new SqlCommand(query, sourceConn);
                 cmd.CommandTimeout = 120;
                 using var da = new SqlDataAdapter(cmd);
                 da.Fill(dtEmployee);
+
+                if (dtEmployee.Rows.Count == 0)
+                {
+                    using var diagCmd = new SqlCommand(
+                        "SELECT TOP 10 ISNULL(LTRIM(RTRIM(TERMINATION_STATUS)), '<NULL>') AS St, COUNT(*) AS Cnt FROM EMPLOYEE WITH (NOLOCK) GROUP BY TERMINATION_STATUS ORDER BY COUNT(*) DESC",
+                        sourceConn);
+                    using var diagRdr = await diagCmd.ExecuteReaderAsync(cancellationToken);
+                    var statuses = new System.Collections.Generic.List<string>();
+                    while (await diagRdr.ReadAsync(cancellationToken))
+                    {
+                        statuses.Add($"{diagRdr.GetString(0)}={diagRdr.GetInt32(1)}");
+                    }
+                    if (statuses.Count > 0)
+                    {
+                        _logger($"ℹ️ Diagnostic BTMTime TERMINATION_STATUS distribution: {string.Join(", ", statuses)}");
+                    }
+                }
             }
 
             result.TotalEmployeesSynced = dtEmployee.Rows.Count;

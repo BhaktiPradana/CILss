@@ -158,7 +158,7 @@ END;
         return result;
     }
 
-    // Sync WorkCells with division-specific area mapping (AIS/MLS/OPTIC)
+    // Sync WorkCells with runtime schema detection across AIS/MLS/OPTIC
     private async Task<int> SyncWorkCellsAsync(
         SyncSourceConfig source,
         CancellationToken cancellationToken)
@@ -171,42 +171,54 @@ END;
             dt.Columns.Add("WorkCellName", typeof(string));
             dt.Columns.Add("Area", typeof(string));
 
-            string machAreaCol = string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase)
-                ? "NULLIF(LTRIM(RTRIM(Area)), '')"
-                : (string.Equals(source.Division, "OPTIC", StringComparison.OrdinalIgnoreCase)
-                    ? "COALESCE(NULLIF(LTRIM(RTRIM(Area)), ''), NULLIF(LTRIM(RTRIM(MachAreaCode)), ''))"
-                    : "NULLIF(LTRIM(RTRIM(MachAreaCode)), '')");
-
-            string wcAreaExpr = string.Equals(source.Division, "AIS", StringComparison.OrdinalIgnoreCase)
-                ? "COALESCE(NULLIF(LTRIM(RTRIM(wc.MachAreaCode)), ''), mArea.Area, 'AIS')"
-                : (string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase)
-                    ? "COALESCE(mArea.Area, NULLIF(LTRIM(RTRIM(wc.LotCode)), ''), 'MLS')"
-                    : "COALESCE(mArea.Area, 'OPTIC')");
-
-            string sql = $@"
-IF OBJECT_ID('dmMachineWorkCell', 'U') IS NOT NULL
-BEGIN
-    ;WITH MachArea AS (
-        SELECT
-            LTRIM(RTRIM(MachWorkCellCode)) AS WorkCellCode,
-            MIN({machAreaCol}) AS Area
-        FROM dmMachines WITH (NOLOCK)
-        WHERE ISNULL(LTRIM(RTRIM(MachWorkCellCode)), '') <> ''
-        GROUP BY LTRIM(RTRIM(MachWorkCellCode))
-    )
-    SELECT
-        LTRIM(RTRIM(ISNULL(wc.WorkCellCode, ''))) AS WorkCellCode,
-        LTRIM(RTRIM(ISNULL(wc.WorkCellName, wc.WorkCellCode))) AS WorkCellName,
-        {wcAreaExpr} AS Area
-    FROM dmMachineWorkCell wc WITH (NOLOCK)
-    LEFT JOIN MachArea mArea ON LTRIM(RTRIM(wc.WorkCellCode)) = mArea.WorkCellCode
-    WHERE wc.WorkCellCode IS NOT NULL AND LTRIM(RTRIM(wc.WorkCellCode)) <> '';
-END";
-
             using (var conn = new SqlConnection(source.ConnectionString))
             {
                 await conn.OpenAsync(cancellationToken);
-                using var cmd = new SqlCommand(sql, conn);
+                var wcCols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmMachineWorkCell", cancellationToken);
+                if (!wcCols.Contains("WorkCellCode")) return 0;
+
+                var machCols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmMachines", cancellationToken);
+                bool hasMachWc = machCols.Contains("MachWorkCellCode");
+                string machAreaExpr = SourceSchemaHelper.CoalesceStringCols(machCols, "", null, "Area", "MachAreaCode");
+
+                var areaCandidates = new List<string>();
+                if (wcCols.Contains("MachAreaCode")) areaCandidates.Add("NULLIF(LTRIM(RTRIM(wc.MachAreaCode)), '')");
+                if (wcCols.Contains("Area")) areaCandidates.Add("NULLIF(LTRIM(RTRIM(wc.Area)), '')");
+                if (hasMachWc && (machCols.Contains("Area") || machCols.Contains("MachAreaCode"))) areaCandidates.Add("mArea.Area");
+                if (wcCols.Contains("LotCode")) areaCandidates.Add("NULLIF(LTRIM(RTRIM(wc.LotCode)), '')");
+                areaCandidates.Add($"'{source.Division.Replace("'", "''")}'");
+
+                string wcAreaExpr = areaCandidates.Count == 1
+                    ? areaCandidates[0]
+                    : $"COALESCE({string.Join(", ", areaCandidates)})";
+                string wcNameExpr = wcCols.Contains("WorkCellName")
+                    ? "LTRIM(RTRIM(ISNULL(wc.WorkCellName, wc.WorkCellCode)))"
+                    : "LTRIM(RTRIM(wc.WorkCellCode))";
+
+                string cteAndJoin = hasMachWc && (machCols.Contains("Area") || machCols.Contains("MachAreaCode"))
+                    ? $@";WITH MachArea AS (
+    SELECT
+        LTRIM(RTRIM(MachWorkCellCode)) AS WorkCellCode,
+        MIN({machAreaExpr}) AS Area
+    FROM dmMachines WITH (NOLOCK)
+    WHERE ISNULL(LTRIM(RTRIM(MachWorkCellCode)), '') <> ''
+    GROUP BY LTRIM(RTRIM(MachWorkCellCode))
+)
+SELECT
+    LTRIM(RTRIM(ISNULL(wc.WorkCellCode, ''))) AS WorkCellCode,
+    {wcNameExpr} AS WorkCellName,
+    {wcAreaExpr} AS Area
+FROM dmMachineWorkCell wc WITH (NOLOCK)
+LEFT JOIN MachArea mArea ON LTRIM(RTRIM(wc.WorkCellCode)) = mArea.WorkCellCode
+WHERE wc.WorkCellCode IS NOT NULL AND LTRIM(RTRIM(wc.WorkCellCode)) <> '';"
+                    : $@"SELECT
+    LTRIM(RTRIM(ISNULL(wc.WorkCellCode, ''))) AS WorkCellCode,
+    {wcNameExpr} AS WorkCellName,
+    {wcAreaExpr} AS Area
+FROM dmMachineWorkCell wc WITH (NOLOCK)
+WHERE wc.WorkCellCode IS NOT NULL AND LTRIM(RTRIM(wc.WorkCellCode)) <> '';";
+
+                using var cmd = new SqlCommand(cteAndJoin, conn);
                 cmd.CommandTimeout = 120;
                 using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
                 while (await reader.ReadAsync(cancellationToken))
@@ -285,28 +297,29 @@ DROP TABLE #Stage_WorkCells;";
             dt.Columns.Add("WorkCellCode", typeof(string));
             dt.Columns.Add("MachStatus", typeof(string));
 
-            string areaExpr = string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase)
-                ? "COALESCE(NULLIF(LTRIM(RTRIM(Area)), ''), 'MLS')"
-                : (string.Equals(source.Division, "OPTIC", StringComparison.OrdinalIgnoreCase)
-                    ? "COALESCE(NULLIF(LTRIM(RTRIM(Area)), ''), NULLIF(LTRIM(RTRIM(MachAreaCode)), ''), 'OPTIC')"
-                    : "COALESCE(NULLIF(LTRIM(RTRIM(MachAreaCode)), ''), 'AIS')");
-
-            string sql = $@"
-IF OBJECT_ID('dmMachines', 'U') IS NOT NULL
-BEGIN
-    SELECT
-        LTRIM(RTRIM(MachCode)) AS MachCode,
-        COALESCE(NULLIF(LTRIM(RTRIM(MachName)), ''), LTRIM(RTRIM(MachCode))) AS MachName,
-        {areaExpr} AS Area,
-        NULLIF(LTRIM(RTRIM(MachWorkCellCode)), '') AS WorkCellCode,
-        NULLIF(UPPER(LTRIM(RTRIM(MachStatus))), '') AS MachStatus
-    FROM dmMachines WITH (NOLOCK)
-    WHERE MachCode IS NOT NULL AND LTRIM(RTRIM(MachCode)) <> '';
-END";
-
             using (var conn = new SqlConnection(source.ConnectionString))
             {
                 await conn.OpenAsync(cancellationToken);
+                var cols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmMachines", cancellationToken);
+                if (!cols.Contains("MachCode")) return 0;
+
+                string nameExpr = cols.Contains("MachName")
+                    ? "COALESCE(NULLIF(LTRIM(RTRIM(MachName)), ''), LTRIM(RTRIM(MachCode)))"
+                    : "LTRIM(RTRIM(MachCode))";
+                string areaExpr = SourceSchemaHelper.CoalesceStringCols(cols, "", source.Division, "Area", "MachAreaCode");
+                string wcExpr = cols.Contains("MachWorkCellCode") ? "NULLIF(LTRIM(RTRIM(MachWorkCellCode)), '')" : "CAST(NULL AS NVARCHAR(100))";
+                string statusExpr = cols.Contains("MachStatus") ? "NULLIF(UPPER(LTRIM(RTRIM(MachStatus))), '')" : "CAST(NULL AS NVARCHAR(20))";
+
+                string sql = $@"
+SELECT
+    LTRIM(RTRIM(MachCode)) AS MachCode,
+    {nameExpr} AS MachName,
+    {areaExpr} AS Area,
+    {wcExpr} AS WorkCellCode,
+    {statusExpr} AS MachStatus
+FROM dmMachines WITH (NOLOCK)
+WHERE MachCode IS NOT NULL AND LTRIM(RTRIM(MachCode)) <> '';";
+
                 using var cmd = new SqlCommand(sql, conn);
                 cmd.CommandTimeout = 120;
                 using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
@@ -398,23 +411,32 @@ DROP TABLE #Stage_MasterMachines;";
         dt.Columns.Add("MaxCount", typeof(int));
         dt.Columns.Add("Division", typeof(string));
 
-        string sql = @"
+        using var conn = new SqlConnection(source.ConnectionString);
+        await conn.OpenAsync(cancellationToken);
+
+        var mpCols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmMachinesProcess", cancellationToken);
+        if (!mpCols.Contains("MachCode") || !mpCols.Contains("ProcCode")) return dt;
+        var mCols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmMachines", cancellationToken);
+
+        string wcExpr = mCols.Contains("MachWorkCellCode")
+            ? "LTRIM(RTRIM(ISNULL(m.MachWorkCellCode, '')))"
+            : "''";
+        string curCntExpr = mpCols.Contains("CurrentCount") ? "ISNULL(mp.CurrentCount, 0)" : "CAST(0 AS INT)";
+        string maxCntExpr = mpCols.Contains("MaxCount") ? "ISNULL(mp.MaxCount, 0)" : "CAST(0 AS INT)";
+
+        string sql = $@"
 SELECT
     LTRIM(RTRIM(ISNULL(mp.MachCode, ''))) AS [MachCode],
     LTRIM(RTRIM(ISNULL(mp.ProcCode, ''))) AS [ProcCode],
-    LTRIM(RTRIM(ISNULL(m.MachWorkCellCode, ''))) AS [WorkCellCode],
-    " + (string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase)
-        ? "ISNULL(mp.CurrentCount, 0) AS [CurrentCount], ISNULL(mp.MaxCount, 0) AS [MaxCount]"
-        : "CAST(0 AS INT) AS [CurrentCount], CAST(0 AS INT) AS [MaxCount]") + @"
+    {wcExpr} AS [WorkCellCode],
+    {curCntExpr} AS [CurrentCount],
+    {maxCntExpr} AS [MaxCount]
 FROM dmMachinesProcess mp WITH (NOLOCK)
 LEFT JOIN dmMachines m WITH (NOLOCK) ON mp.MachCode = m.MachCode
 WHERE mp.MachCode IS NOT NULL
   AND LTRIM(RTRIM(mp.MachCode)) <> ''
   AND mp.ProcCode IS NOT NULL
   AND LTRIM(RTRIM(mp.ProcCode)) <> '';";
-
-        using var conn = new SqlConnection(source.ConnectionString);
-        await conn.OpenAsync(cancellationToken);
 
         using var cmd = new SqlCommand(sql, conn);
         cmd.CommandTimeout = 300;

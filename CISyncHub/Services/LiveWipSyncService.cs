@@ -158,13 +158,16 @@ END;";
         dt.Columns.Add("SourceServer", typeof(string));
         dt.Columns.Add("SourceDatabase", typeof(string));
 
-        string areaColExpr = string.Equals(source.Division, "MLS", StringComparison.OrdinalIgnoreCase)
-            ? "ISNULL(prEff.Area, 'PROD')"
-            : "ISNULL(prEff.ProcAreaCode, 'PROD')";
+        using var conn = new SqlConnection(source.ConnectionString);
+        await conn.OpenAsync(cancellationToken);
 
-        string opticPackFilter = string.Equals(source.Division, "OPTIC", StringComparison.OrdinalIgnoreCase)
-            ? "AND ISNULL(d.PackingStatus, 0) = 0"
-            : "";
+        var procCols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmProcess", cancellationToken);
+        var pchartCols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmPChartDetail", cancellationToken);
+        var dpCols = await SourceSchemaHelper.GetTableColumnsAsync(conn, "dmDeviceProcess", cancellationToken);
+
+        string areaColExpr = SourceSchemaHelper.CoalesceStringCols(procCols, "prEff", "PROD", "Area", "ProcAreaCode");
+        string opticPackFilter = pchartCols.Contains("PackingStatus") ? "AND ISNULL(d.PackingStatus, 0) = 0" : "";
+        string endOfProcFilter = dpCols.Contains("EndOfProcess") ? "AND ISNULL(dpCurr.EndOfProcess, 0) = 0" : "";
 
         string sql = $@"
 ;WITH ActiveLots AS (
@@ -207,7 +210,7 @@ END;";
           OR (
               LTRIM(RTRIM(ISNULL(d.NextProcess, ''))) <> ''
               AND UPPER(LTRIM(RTRIM(ISNULL(d.NextProcess, '')))) NOT IN ('FNSH', 'FINISH', 'FG')
-              AND ISNULL(dpCurr.EndOfProcess, 0) = 0
+              {endOfProcFilter}
           )
       )
 )
@@ -246,9 +249,6 @@ WHERE a.WipQty > 0
   AND a.SerialPaperNo <> ''
   AND a.EffectiveProcess <> ''
   AND UPPER(a.EffectiveProcess) NOT IN ('FNSH', 'FINISH', 'FG');";
-
-        using var conn = new SqlConnection(source.ConnectionString);
-        await conn.OpenAsync(cancellationToken);
 
         using var cmd = new SqlCommand(sql, conn);
         cmd.CommandTimeout = 300;
