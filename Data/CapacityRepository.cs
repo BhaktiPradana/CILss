@@ -988,7 +988,8 @@ namespace LssTraining.Web.Data
                 .OrderByDescending(l => l.TotalLaborHours)
                 .ToList();
 
-            if (validDevices.Count > 1)
+            // Generate weekly load chart breakdown for single or concurrent multi-device simulation
+            if (validDevices.Count >= 1)
             {
                 var palette = new[]
                 {

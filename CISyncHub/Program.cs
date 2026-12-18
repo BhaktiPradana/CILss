@@ -27,9 +27,10 @@ internal static class Program
         bool runAll = args.Any(a => a.Equals("--sync-all", StringComparison.OrdinalIgnoreCase) || a.Equals("-all", StringComparison.OrdinalIgnoreCase));
         bool runYield = args.Any(a => a.Equals("--sync-yield", StringComparison.OrdinalIgnoreCase) || a.Equals("-yield", StringComparison.OrdinalIgnoreCase));
         bool runEmployee = args.Any(a => a.Equals("--sync-employee", StringComparison.OrdinalIgnoreCase) || a.Equals("-employee", StringComparison.OrdinalIgnoreCase));
+        bool runDemand = args.Any(a => a.Equals("--sync-demand", StringComparison.OrdinalIgnoreCase) || a.Equals("-demand", StringComparison.OrdinalIgnoreCase));
         bool runTest = args.Any(a => a.Equals("--test-conn", StringComparison.OrdinalIgnoreCase) || a.Equals("-test", StringComparison.OrdinalIgnoreCase));
 
-        if (runAll || runYield || runEmployee || runTest)
+        if (runAll || runYield || runEmployee || runDemand || runTest)
         {
 
             if (!AttachConsole(ATTACH_PARENT_PROCESS))
@@ -42,7 +43,7 @@ internal static class Program
             Console.WriteLine("   CI Sync Hub - Automated Headless Synchronization Runner");
             Console.WriteLine("============================================================");
 
-            return await RunHeadlessAsync(runAll, runYield, runEmployee, runTest);
+            return await RunHeadlessAsync(runAll, runYield, runEmployee, runDemand, runTest, args);
         }
 
         ApplicationConfiguration.Initialize();
@@ -50,7 +51,7 @@ internal static class Program
         return 0;
     }
 
-    private static async Task<int> RunHeadlessAsync(bool runAll, bool runYield, bool runEmployee, bool runTest)
+    private static async Task<int> RunHeadlessAsync(bool runAll, bool runYield, bool runEmployee, bool runDemand, bool runTest, string[] args)
     {
         try
         {
@@ -65,6 +66,7 @@ internal static class Program
             string sourceOptic = "Server=ETCBTMA03\\DIGITMONT;Database=digimon_vision;Integrated Security=SSPI;TrustServerCertificate=True;";
             string sourceAIS = "Server=ETCBTMSQL01\\DIGITMONT;Database=dbDigitmontDetection;Integrated Security=SSPI;TrustServerCertificate=True;";
             string sourceBTMTime = "Server=ETCRESSQL02;Database=BTMTime;User Id=BTM_IT_RO;Password=ITreadonly!;TrustServerCertificate=True;";
+            string zv28Folder = @"C:\Users\Bhakti.Roesyadi\OneDrive - Excelitas Technologies Corp\Personal\5. Project\Capacity Planning\ZV28";
             int daysBack = 7;
 
             if (File.Exists(configPath))
@@ -85,6 +87,8 @@ internal static class Program
                 if (root.TryGetProperty("SyncSettings", out var sync))
                 {
                     if (sync.TryGetProperty("DefaultDaysBack", out var pDays)) daysBack = pDays.GetInt32();
+                    if (sync.TryGetProperty("Zv28FolderPath", out var pZv) && !string.IsNullOrWhiteSpace(pZv.GetString()))
+                        zv28Folder = pZv.GetString()!;
                 }
             }
 
@@ -132,6 +136,17 @@ internal static class Program
                     var res = await yieldService.SyncSourceAsync(src, startDate, endDate);
                     if (!res.Success) overallSuccess = false;
                 }
+            }
+
+            if (runAll || runDemand)
+            {
+                string? customDest = args.FirstOrDefault(a => a.StartsWith("--dest=", StringComparison.OrdinalIgnoreCase))?[7..];
+                string? customFile = args.FirstOrDefault(a => a.StartsWith("--file=", StringComparison.OrdinalIgnoreCase))?[7..];
+                var demandService = new DemandSyncService(string.IsNullOrWhiteSpace(customDest) ? destConnStr : customDest, Logger);
+                var demRes = !string.IsNullOrWhiteSpace(customFile)
+                    ? await demandService.SyncFileAsync(customFile)
+                    : await demandService.SyncFromFolderAsync(zv28Folder);
+                if (!demRes.Success && runDemand) overallSuccess = false;
             }
 
             Console.WriteLine(overallSuccess

@@ -1255,14 +1255,17 @@
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        const deviceMasterMap = {};
-        @if (Model.AvailableDevices != null)
-        {
-            foreach (var d in Model.AvailableDevices)
-            {
-                <text>deviceMasterMap['@d.DeviceCode'] = { name: '@Html.Raw(d.DeviceName.Replace("'", "\\'"))', steps: @d.StepCount };</text>
-            }
-        }
+        const deviceMasterMap = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+            (Model.AvailableDevices ?? new List<LssTraining.Web.Models.ProductDeviceItem>())
+                .Where(d => !string.IsNullOrWhiteSpace(d.DeviceCode))
+                .GroupBy(d => d.DeviceCode.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new
+                    {
+                        name = (g.First().DeviceName ?? g.Key).Replace("\r", " ").Replace("\n", " ").Trim(),
+                        steps = g.First().StepCount
+                    })));
 
         function togglePasteBox() {
             const box = document.getElementById('pasteBoxContainer');
@@ -1418,7 +1421,10 @@
                 if (codeInput) codeInput.name = `Input.Devices[${idx}].DeviceCode`;
 
                 const nameHidden = tr.querySelector('.device-name-hidden');
-                if (nameHidden) nameHidden.value = nameHidden.value || '';
+                if (nameHidden) {
+                    nameHidden.name = `Input.Devices[${idx}].DeviceName`;
+                    nameHidden.value = nameHidden.value || '';
+                }
 
                 const stepHidden = tr.querySelector('.step-count-hidden');
                 if (stepHidden) stepHidden.name = `Input.Devices[${idx}].StepCount`;
@@ -1583,8 +1589,8 @@
             <text>
             const rawMultiDeviceData = @Html.Raw(weeklyJson);
             const rawDeviceSummaries = @Html.Raw(summaryJson);
-            const primaryBottleneckName = '@Html.Raw(Model.Result.PrimaryBottleneckWorkCenter.Replace("'", "\\'"))';
-            const bottleneckMaxWeeklyHours = @Model.Result.BottleneckMaxWeeklyHours;
+            const primaryBottleneckName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Result.PrimaryBottleneckWorkCenter ?? string.Empty));
+            const bottleneckMaxWeeklyHours = @Model.Result.BottleneckMaxWeeklyHours.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             let multiDeviceChartInstance = null;
             let mixDoughnutChartInstance = null;

@@ -377,7 +377,7 @@ namespace LssTraining.Web.Models
 
         public List<DeviceRoutingStepItem> RoutingSteps { get; set; } = new List<DeviceRoutingStepItem>();
 
-        public bool HasMultiDeviceLoad => TotalDevicesCount > 1;
+        public bool HasMultiDeviceLoad => WeeklyMultiDeviceBreakdowns.Count > 0;
         public List<MultiDeviceWeeklyBreakdown> WeeklyMultiDeviceBreakdowns { get; set; } = new List<MultiDeviceWeeklyBreakdown>();
         public List<DeviceProductionCompositionSummary> DeviceCompositionSummaries { get; set; } = new List<DeviceProductionCompositionSummary>();
         public string PrimaryBottleneckWorkCenter { get; set; } = string.Empty;

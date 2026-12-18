@@ -36,7 +36,18 @@ public partial class MainForm : Form
     private MachinesProcessSyncService? _machProcessService;
     private ProcessQuantitySyncService? _processQtyService;
     private LiveWipSyncService? _liveWipService;
+    private DemandSyncService? _demandService;
     private ConnectionDiagnosticService? _diagService;
+
+    private string _zv28FolderPath = @"C:\Users\Bhakti.Roesyadi\OneDrive - Excelitas Technologies Corp\Personal\5. Project\Capacity Planning\ZV28";
+    private string? _selectedZv28File;
+    private TabPage? _tabWeeklyDemand;
+    private TextBox? _txtZv28Folder;
+    private Label? _lblZv28DetectedFile;
+    private Button? _btnBrowseZv28Folder;
+    private Button? _btnBrowseZv28File;
+    private Button? _btnSyncWeeklyDemand;
+    private Button? _btnVerifyWeeklyDemandTable;
 
     private bool _liveWipAutoEnabled = true;
     private int _liveWipIntervalMinutes = 60;
@@ -73,6 +84,7 @@ public partial class MainForm : Form
         _trayMenu.Items.Add("Sync IE Cycle Time Only", null, async (s, e) => await RunIECycleSyncAsync());
         _trayMenu.Items.Add("Sync Process Quantity (QtyIn) Only", null, async (s, e) => await RunProcessQuantitySyncAsync());
         _trayMenu.Items.Add("Sync Live WIP Only (Hourly Replace)", null, async (s, e) => await RunLiveWipSyncAsync());
+        _trayMenu.Items.Add("Sync Weekly Demand Only (ZV28 Excel)", null, async (s, e) => await RunWeeklyDemandSyncAsync());
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayMenu.Items.Add("Exit", null, (s, e) => ForceExit());
 
@@ -93,6 +105,7 @@ public partial class MainForm : Form
         _scheduleTimer.Start();
 
         InitializeLiveWipTab();
+        InitializeWeeklyDemandTab();
     }
 
     private void InitializeLiveWipTab()
@@ -222,6 +235,125 @@ public partial class MainForm : Form
         tabControl.TabPages.Insert(insertIndex, _tabLiveWip);
     }
 
+    private void InitializeWeeklyDemandTab()
+    {
+        _tabWeeklyDemand = new TabPage("Weekly Demand (ZV28)")
+        {
+            BackColor = Color.White,
+            Padding = new Padding(16)
+        };
+
+        var grpSource = new GroupBox
+        {
+            Text = "ZV28 Weekly Demand Source Folder / File (ZV28-CSD-DDMMYY.xlsx)",
+            Location = new Point(20, 16),
+            Size = new Size(876, 118),
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+        };
+
+        var lblPath = new Label
+        {
+            Text = "ZV28 Folder Path:",
+            Location = new Point(16, 30),
+            AutoSize = true,
+            Font = new Font("Segoe UI", 9F)
+        };
+
+        _txtZv28Folder = new TextBox
+        {
+            Location = new Point(135, 27),
+            Size = new Size(515, 24),
+            Font = new Font("Segoe UI", 9F),
+            Text = _zv28FolderPath
+        };
+
+        _btnBrowseZv28Folder = new Button
+        {
+            Text = "Browse Folder...",
+            Location = new Point(658, 25),
+            Size = new Size(102, 28),
+            Font = new Font("Segoe UI", 8.5F),
+            Cursor = Cursors.Hand
+        };
+
+        _btnBrowseZv28File = new Button
+        {
+            Text = "Pick .xlsx File...",
+            Location = new Point(766, 25),
+            Size = new Size(96, 28),
+            Font = new Font("Segoe UI", 8.5F),
+            Cursor = Cursors.Hand
+        };
+
+        _lblZv28DetectedFile = new Label
+        {
+            Text = "Latest detected file: (checking...)",
+            Location = new Point(16, 68),
+            Size = new Size(844, 38),
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(14, 116, 144)
+        };
+
+        grpSource.Controls.Add(lblPath);
+        grpSource.Controls.Add(_txtZv28Folder);
+        grpSource.Controls.Add(_btnBrowseZv28Folder);
+        grpSource.Controls.Add(_btnBrowseZv28File);
+        grpSource.Controls.Add(_lblZv28DetectedFile);
+
+        var grpRules = new GroupBox
+        {
+            Text = "Flexible Weekly Demand Rules (Target: CI_LSS.dbo.CI_WeeklyDemand)",
+            Location = new Point(20, 144),
+            Size = new Size(876, 98),
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+        };
+
+        var lblInfo = new Label
+        {
+            Location = new Point(16, 26),
+            Size = new Size(844, 62),
+            Font = new Font("Segoe UI", 9F),
+            ForeColor = Color.FromArgb(51, 65, 85),
+            Text = "• Dynamically reads all YYYYWW week columns (e.g. 202650..202722) per Material (DeviceCode) from sheet ZV28.\n" +
+                   "• Automatically calculates and stores DemandPerDay = DemandPerWeek / 6 alongside DemandPerWeek.\n" +
+                   "• Flexible weekly update: replaces/merges (DeviceCode, WeekCode) so changing weekly schedules stay synced automatically."
+        };
+        grpRules.Controls.Add(lblInfo);
+
+        _btnSyncWeeklyDemand = new Button
+        {
+            Text = "📊 Sync Weekly Demand (ZV28) Now",
+            Location = new Point(20, 256),
+            Size = new Size(280, 42),
+            BackColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        _btnSyncWeeklyDemand.FlatAppearance.BorderSize = 0;
+
+        _btnVerifyWeeklyDemandTable = new Button
+        {
+            Text = "Verify CI_WeeklyDemand Table",
+            Location = new Point(316, 256),
+            Size = new Size(210, 42),
+            BackColor = Color.FromArgb(241, 245, 249),
+            ForeColor = Color.FromArgb(30, 41, 59),
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+
+        _tabWeeklyDemand.Controls.Add(grpSource);
+        _tabWeeklyDemand.Controls.Add(grpRules);
+        _tabWeeklyDemand.Controls.Add(_btnSyncWeeklyDemand);
+        _tabWeeklyDemand.Controls.Add(_btnVerifyWeeklyDemandTable);
+
+        int insertIndex = Math.Max(0, tabControl.TabPages.Count - 1);
+        tabControl.TabPages.Insert(insertIndex, _tabWeeklyDemand);
+    }
+
     private void LoadSettings()
     {
         try
@@ -252,6 +384,8 @@ public partial class MainForm : Form
                     if (sync.TryGetProperty("EnableDailySchedule", out var pEn)) _scheduleEnabled = pEn.GetBoolean();
                     if (sync.TryGetProperty("DailyScheduleHour", out var pHr)) _scheduleHour = pHr.GetInt32();
                     if (sync.TryGetProperty("DailyScheduleMinute", out var pMin)) _scheduleMinute = pMin.GetInt32();
+                    if (sync.TryGetProperty("Zv28FolderPath", out var pZv) && !string.IsNullOrWhiteSpace(pZv.GetString()))
+                        _zv28FolderPath = pZv.GetString()!;
                 }
 
                 LogMessage("Configuration loaded successfully from appsettings.json.");
@@ -273,7 +407,11 @@ public partial class MainForm : Form
             _machProcessService = new MachinesProcessSyncService(_destConnStr, LogMessage);
             _processQtyService = new ProcessQuantitySyncService(_destConnStr, LogMessage);
             _liveWipService = new LiveWipSyncService(_destConnStr, LogMessage);
+            _demandService = new DemandSyncService(_destConnStr, LogMessage);
             _diagService = new ConnectionDiagnosticService(LogMessage);
+
+            if (_txtZv28Folder != null) _txtZv28Folder.Text = _zv28FolderPath;
+            RefreshZv28DetectedFileLabel();
 
             nudHour.Value = Math.Clamp(_scheduleHour, 0, 23);
             nudMinute.Value = Math.Clamp(_scheduleMinute, 0, 59);
@@ -353,6 +491,50 @@ public partial class MainForm : Form
                 UpdateLiveWipScheduleLabel();
             };
         }
+
+        if (_btnBrowseZv28Folder != null)
+        {
+            _btnBrowseZv28Folder.Click += (s, e) =>
+            {
+                using var fbd = new FolderBrowserDialog { SelectedPath = _txtZv28Folder?.Text ?? _zv28FolderPath };
+                if (fbd.ShowDialog() == DialogResult.OK)
+                {
+                    _zv28FolderPath = fbd.SelectedPath;
+                    _selectedZv28File = null;
+                    if (_txtZv28Folder != null) _txtZv28Folder.Text = _zv28FolderPath;
+                    RefreshZv28DetectedFileLabel();
+                }
+            };
+        }
+        if (_btnBrowseZv28File != null)
+        {
+            _btnBrowseZv28File.Click += (s, e) =>
+            {
+                using var ofd = new OpenFileDialog
+                {
+                    Filter = "Excel Files (*.xlsx)|*.xlsx",
+                    InitialDirectory = Directory.Exists(_zv28FolderPath) ? _zv28FolderPath : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                };
+                if (ofd.ShowDialog() == DialogResult.OK)
+                {
+                    _selectedZv28File = ofd.FileName;
+                    _zv28FolderPath = Path.GetDirectoryName(ofd.FileName) ?? _zv28FolderPath;
+                    if (_txtZv28Folder != null) _txtZv28Folder.Text = _zv28FolderPath;
+                    RefreshZv28DetectedFileLabel();
+                }
+            };
+        }
+        if (_txtZv28Folder != null)
+        {
+            _txtZv28Folder.TextChanged += (s, e) =>
+            {
+                _zv28FolderPath = _txtZv28Folder.Text.Trim();
+                _selectedZv28File = null;
+                RefreshZv28DetectedFileLabel();
+            };
+        }
+        if (_btnSyncWeeklyDemand != null) _btnSyncWeeklyDemand.Click += async (s, e) => await RunWeeklyDemandSyncAsync();
+        if (_btnVerifyWeeklyDemandTable != null) _btnVerifyWeeklyDemandTable.Click += async (s, e) => await VerifyWeeklyDemandTableAsync();
 
         btnTestConnections.Click += async (s, e) => await RunDiagnosticsAsync();
         chkScheduleEnabled.CheckedChanged += (s, e) =>
@@ -558,6 +740,11 @@ public partial class MainForm : Form
             _lastLiveWipRun = DateTime.Now;
             _nextLiveWipRun = DateTime.Now.AddMinutes(_liveWipIntervalMinutes);
             UpdateLiveWipScheduleLabel();
+
+            if (!string.IsNullOrWhiteSpace(DemandSyncService.FindLatestZv28File(_zv28FolderPath)))
+            {
+                await RunWeeklyDemandSyncInternalAsync();
+            }
 
             LogMessage("============================================================");
             LogMessage($"🎉 [FULL SYNC COMPLETE] All operations finished at {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
@@ -1241,6 +1428,93 @@ public partial class MainForm : Form
         }
     }
 
+    public async Task RunWeeklyDemandSyncAsync()
+    {
+        if (_isSyncing)
+        {
+            MessageBox.Show("A synchronization process is already running.", "Operation In Progress", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        SetSyncingState(true, "Synchronizing Weekly Demand (ZV28 Excel -> CI_WeeklyDemand)...");
+        try
+        {
+            var res = await RunWeeklyDemandSyncInternalAsync();
+            if (res.Success)
+            {
+                _trayIcon?.ShowBalloonTip(3000, "CI Sync Hub", $"Weekly Demand synced: {res.RecordsUpserted:N0} rows!", ToolTipIcon.Info);
+                MessageBox.Show($"Weekly Demand (ZV28) synchronized successfully!\nUpserted {res.RecordsUpserted:N0} (Device x Week) rows with DemandPerDay = DemandPerWeek / 6.", "Sync Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                MessageBox.Show($"Weekly Demand sync error: {res.ErrorMessage}", "Sync Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+        finally
+        {
+            SetSyncingState(false, "Ready. Weekly Demand synchronization finished.");
+        }
+    }
+
+    private async Task<SyncResult> RunWeeklyDemandSyncInternalAsync()
+    {
+        if (_demandService == null)
+            _demandService = new DemandSyncService(_destConnStr, LogMessage);
+
+        string? targetFile = !string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File)
+            ? _selectedZv28File
+            : DemandSyncService.FindLatestZv28File(_zv28FolderPath);
+
+        if (string.IsNullOrWhiteSpace(targetFile))
+        {
+            return await _demandService.SyncFromFolderAsync(_zv28FolderPath);
+        }
+
+        return await _demandService.SyncFileAsync(targetFile);
+    }
+
+    public async Task VerifyWeeklyDemandTableAsync()
+    {
+        try
+        {
+            if (_demandService == null)
+                _demandService = new DemandSyncService(_destConnStr, LogMessage);
+
+            await _demandService.EnsureDestinationTableExistsAsync();
+            MessageBox.Show("Table [dbo].[CI_WeeklyDemand] and indexes in CI_LSS are verified and ready.", "Table Verified", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            LogMessage($"❌ CI_WeeklyDemand verification failed: {ex.Message}");
+            MessageBox.Show($"Verification failed: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void RefreshZv28DetectedFileLabel()
+    {
+        if (_lblZv28DetectedFile == null) return;
+        if (!string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File))
+        {
+            _lblZv28DetectedFile.Text = $"Selected file: {Path.GetFileName(_selectedZv28File)} (Manual Pick)";
+            _lblZv28DetectedFile.ForeColor = Color.FromArgb(22, 163, 74);
+            return;
+        }
+
+        string? latest = DemandSyncService.FindLatestZv28File(_zv28FolderPath);
+        if (!string.IsNullOrWhiteSpace(latest))
+        {
+            var snap = DemandSyncService.TryParseSnapshotDate(Path.GetFileName(latest));
+            string snapTxt = snap.HasValue ? $" | Snapshot: {snap.Value:dd MMM yyyy}" : "";
+            _lblZv28DetectedFile.Text = $"Auto-detected latest file: {Path.GetFileName(latest)}{snapTxt}";
+            _lblZv28DetectedFile.ForeColor = Color.FromArgb(22, 163, 74);
+        }
+        else
+        {
+            _lblZv28DetectedFile.Text = "No ZV28*.xlsx file found in current folder (use Browse Folder or Pick .xlsx File).";
+            _lblZv28DetectedFile.ForeColor = Color.FromArgb(180, 83, 9);
+        }
+    }
+
     public async Task RunDiagnosticsAsync()
     {
         if (_diagService == null) return;
@@ -1288,6 +1562,8 @@ public partial class MainForm : Form
         btnVerifyProcessQtyTable.Enabled = !syncing;
         if (_btnSyncLiveWip != null) _btnSyncLiveWip.Enabled = !syncing;
         if (_btnVerifyLiveWipTable != null) _btnVerifyLiveWipTable.Enabled = !syncing;
+        if (_btnSyncWeeklyDemand != null) _btnSyncWeeklyDemand.Enabled = !syncing;
+        if (_btnVerifyWeeklyDemandTable != null) _btnVerifyWeeklyDemandTable.Enabled = !syncing;
 
         this.Cursor = syncing ? Cursors.WaitCursor : Cursors.Default;
     }
