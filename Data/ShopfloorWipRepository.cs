@@ -126,14 +126,41 @@ public class ShopfloorWipRepository
                 result.LastSyncDate = await connection.ExecuteScalarAsync<DateTime?>(
                     "SELECT MAX(LastSyncDate) FROM [dbo].[CI_LiveWIP]");
 
+                bool hasDivFilter = !string.IsNullOrWhiteSpace(filter.Division)
+                    && !string.Equals(filter.Division, "All", StringComparison.OrdinalIgnoreCase);
+
+                var devParams = new DynamicParameters();
+                var devWhere = new List<string>
+                {
+                    "WipQty > 0",
+                    "ISNULL(LTRIM(RTRIM(DeviceCode)), '') <> ''",
+                    "UPPER(LTRIM(RTRIM(ISNULL(EffectiveProcess, '')))) NOT IN ('', 'FNSH', 'FINISH', 'FG')"
+                };
+                if (hasDivFilter)
+                {
+                    devWhere.Add("UPPER(LTRIM(RTRIM(Division))) = UPPER(@Division)");
+                    devParams.Add("@Division", filter.Division.Trim());
+                }
+
                 var devList = (await connection.QueryAsync<string>(
-                    "SELECT DISTINCT TOP 300 DeviceCode FROM [dbo].[CI_LiveWIP] ORDER BY DeviceCode")).ToList();
-                if (devList.Count == 0 && hasDeviceProcessTable)
+                    $"SELECT DISTINCT LTRIM(RTRIM(DeviceCode)) FROM [dbo].[CI_LiveWIP] WHERE {string.Join(" AND ", devWhere)} ORDER BY LTRIM(RTRIM(DeviceCode))",
+                    devParams)).ToList();
+
+                if (devList.Count == 0 && !result.LastSyncDate.HasValue && hasDeviceProcessTable)
                 {
                     devList = (await connection.QueryAsync<string>(
-                        "SELECT DISTINCT TOP 300 LTRIM(RTRIM(DeviceCode)) FROM dbo.CI_DeviceProcess ORDER BY LTRIM(RTRIM(DeviceCode))")).ToList();
+                        "SELECT DISTINCT LTRIM(RTRIM(DeviceCode)) FROM dbo.CI_DeviceProcess WHERE ISNULL(LTRIM(RTRIM(DeviceCode)), '') <> '' ORDER BY LTRIM(RTRIM(DeviceCode))")).ToList();
                 }
                 result.AvailableDevices = devList;
+
+                // Clear selected DeviceCode if it does not belong to the chosen Division
+                if (!string.IsNullOrWhiteSpace(filter.DeviceCode)
+                    && devList.Count > 0
+                    && !devList.Contains(filter.DeviceCode.Trim(), StringComparer.OrdinalIgnoreCase))
+                {
+                    filter.DeviceCode = null;
+                    selectedDeviceRouting.Clear();
+                }
 
                 var p = new DynamicParameters();
                 var whereClauses = new List<string>
@@ -142,9 +169,9 @@ public class ShopfloorWipRepository
                     "UPPER(LTRIM(RTRIM(ISNULL(w.EffectiveProcess, '')))) NOT IN ('', 'FNSH', 'FINISH', 'FG')"
                 };
 
-                if (!string.IsNullOrWhiteSpace(filter.Division) && !string.Equals(filter.Division, "All", StringComparison.OrdinalIgnoreCase))
+                if (hasDivFilter)
                 {
-                    whereClauses.Add("w.Division = @Division");
+                    whereClauses.Add("UPPER(LTRIM(RTRIM(w.Division))) = UPPER(@Division)");
                     p.Add("@Division", filter.Division.Trim());
                 }
 
@@ -370,7 +397,6 @@ public class ShopfloorWipRepository
             .Where(x => x.StaleDays >= 14)
             .OrderByDescending(x => x.StaleDays)
             .ThenByDescending(x => x.TotalWipQty)
-            .Take(500)
             .ToList();
 
         result.StaleUnclosedPos = stalePos;

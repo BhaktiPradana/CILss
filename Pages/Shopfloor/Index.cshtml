@@ -608,7 +608,8 @@
             <form method="get" class="row g-2 align-items-end">
                 <div class="col-6 col-md-2">
                     <label class="form-label small fw-bold text-muted text-uppercase mb-1">Division</label>
-                    <select asp-for="Filter.Division" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select asp-for="Filter.Division" class="form-select form-select-sm"
+                            onchange="const d = document.getElementById('selDeviceCode'); if (d) d.value = ''; this.form.submit();">
                         <option value="All">All Divisions</option>
                         <option value="AIS">AIS (Detection)</option>
                         <option value="MLS">MLS (Lighting)</option>
@@ -626,8 +627,8 @@
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label small fw-bold text-muted text-uppercase mb-1">Device Code</label>
-                    <select asp-for="Filter.DeviceCode" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">All Active Devices (@res.AvailableDevices.Count)</option>
+                    <select asp-for="Filter.DeviceCode" id="selDeviceCode" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">@(f.Division == "All" ? $"All Active Devices ({res.AvailableDevices.Count:N0})" : $"All {f.Division} Devices ({res.AvailableDevices.Count:N0})")</option>
                         @foreach (var dev in res.AvailableDevices)
                         {
                             <option value="@dev">@dev</option>

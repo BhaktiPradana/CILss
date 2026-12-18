@@ -488,6 +488,7 @@ timesoft.txt
 error*.txt
 *.bak
 CI-LSS
+BackUp_*
 *.xlsx
 ~$*.xlsx
 *.csv
