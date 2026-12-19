@@ -15,10 +15,12 @@ using CISyncHub.Models;
 
 namespace CISyncHub.Services;
 
-// Parses SAP ZV28 weekly demand Excel files (ZV28-CSD-DDMMYY.xlsx) and upserts DemandPerWeek & DemandPerDay (DemandPerWeek / 6) into CI_WeeklyDemand
+// Parses SAP ZV28 weekly demand Excel files (ZV28-CSD-DDMMYY.xlsx) and upserts DemandPerWeek, DemandPerDay (/6), WipMin (30%), and WipMax (2x WipMin) into CI_WeeklyDemand
 public class DemandSyncService
 {
     private const decimal WorkingDaysPerWeek = 6m;
+    private const decimal WipMinRatio = 0.30m;
+    private const decimal WipMaxMultiplier = 2m;
     private static readonly Regex WeekHeaderRegex = new(@"^(20\d{2})(0[1-9]|[1-4]\d|5[0-3])$", RegexOptions.Compiled);
     private static readonly Regex FileDateRegex = new(@"(\d{2})(\d{2})(\d{2})", RegexOptions.Compiled);
     private static readonly Regex CellColRegex = new(@"^([A-Z]+)", RegexOptions.Compiled);
@@ -45,6 +47,8 @@ BEGIN
         [DemandWeek]     INT            NOT NULL,
         [DemandPerWeek]  DECIMAL(18, 2) NOT NULL DEFAULT (0),
         [DemandPerDay]   DECIMAL(18, 4) NOT NULL DEFAULT (0),
+        [WipMin]         DECIMAL(18, 4) NOT NULL DEFAULT (0),
+        [WipMax]         DECIMAL(18, 4) NOT NULL DEFAULT (0),
         [MatGroup]       NVARCHAR(50)   NULL,
         [DeviceDesc]     NVARCHAR(250)  NULL,
         [MrpController]  NVARCHAR(50)   NULL,
@@ -55,6 +59,14 @@ BEGIN
         [LastSyncDate]   DATETIME       NOT NULL DEFAULT (GETDATE()),
         CONSTRAINT [PK_CI_WeeklyDemand] PRIMARY KEY CLUSTERED ([DeviceCode] ASC, [WeekCode] ASC)
     );
+END
+ELSE
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_WeeklyDemand') AND name = 'WipMin')
+        ALTER TABLE [dbo].[CI_WeeklyDemand] ADD [WipMin] DECIMAL(18, 4) NOT NULL DEFAULT (0);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_WeeklyDemand') AND name = 'WipMax')
+        ALTER TABLE [dbo].[CI_WeeklyDemand] ADD [WipMax] DECIMAL(18, 4) NOT NULL DEFAULT (0);
 END;
 
 IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_CI_WeeklyDemand_WeekCode' AND object_id = OBJECT_ID('dbo.CI_WeeklyDemand'))
@@ -152,7 +164,7 @@ END;";
 
             var (dt, weekCount, deviceCount) = ParseZv28Workbook(excelFilePath);
             result.RecordsExtracted = dt.Rows.Count;
-            _logger($"Extracted {dt.Rows.Count:N0} weekly demand rows ({deviceCount:N0} devices x {weekCount} weeks; DemandPerDay = DemandPerWeek / 6).");
+            _logger($"Extracted {dt.Rows.Count:N0} weekly demand rows ({deviceCount:N0} devices x {weekCount} weeks; DemandPerDay=/6, WipMin=30%, WipMax=2x).");
 
             if (dt.Rows.Count == 0)
             {
@@ -191,6 +203,8 @@ END;";
         dt.Columns.Add("DemandWeek", typeof(int));
         dt.Columns.Add("DemandPerWeek", typeof(decimal));
         dt.Columns.Add("DemandPerDay", typeof(decimal));
+        dt.Columns.Add("WipMin", typeof(decimal));
+        dt.Columns.Add("WipMax", typeof(decimal));
         dt.Columns.Add("MatGroup", typeof(string));
         dt.Columns.Add("DeviceDesc", typeof(string));
         dt.Columns.Add("MrpController", typeof(string));
@@ -317,6 +331,8 @@ END;";
         {
             decimal weeklyQty = Math.Round(kv.Value.Qty, 2);
             decimal dailyQty = Math.Round(weeklyQty / WorkingDaysPerWeek, 4);
+            decimal wipMin = Math.Round(dailyQty * WipMinRatio, 4);
+            decimal wipMax = Math.Round(wipMin * WipMaxMultiplier, 4);
 
             dt.Rows.Add(
                 kv.Key.Device,
@@ -325,6 +341,8 @@ END;";
                 kv.Value.Week,
                 weeklyQty,
                 dailyQty,
+                wipMin,
+                wipMax,
                 string.IsNullOrEmpty(kv.Value.MatGrp) ? (object)DBNull.Value : kv.Value.MatGrp,
                 string.IsNullOrEmpty(kv.Value.Desc) ? (object)DBNull.Value : kv.Value.Desc,
                 string.IsNullOrEmpty(kv.Value.Mrp) ? (object)DBNull.Value : kv.Value.Mrp,
@@ -351,6 +369,8 @@ CREATE TABLE #Stage_WeeklyDemand (
     [DemandWeek]     INT            NOT NULL,
     [DemandPerWeek]  DECIMAL(18, 2) NOT NULL,
     [DemandPerDay]   DECIMAL(18, 4) NOT NULL,
+    [WipMin]         DECIMAL(18, 4) NOT NULL,
+    [WipMax]         DECIMAL(18, 4) NOT NULL,
     [MatGroup]       NVARCHAR(50)   NULL,
     [DeviceDesc]     NVARCHAR(250)  NULL,
     [MrpController]  NVARCHAR(50)   NULL,
@@ -389,6 +409,8 @@ BEGIN TRY
             t.DemandWeek    = s.DemandWeek,
             t.DemandPerWeek = s.DemandPerWeek,
             t.DemandPerDay  = s.DemandPerDay,
+            t.WipMin        = s.WipMin,
+            t.WipMax        = s.WipMax,
             t.MatGroup      = s.MatGroup,
             t.DeviceDesc    = s.DeviceDesc,
             t.MrpController = s.MrpController,
@@ -398,9 +420,9 @@ BEGIN TRY
             t.SnapshotDate  = s.SnapshotDate,
             t.LastSyncDate  = GETDATE()
     WHEN NOT MATCHED BY TARGET THEN
-        INSERT (DeviceCode, WeekCode, DemandYear, DemandWeek, DemandPerWeek, DemandPerDay,
+        INSERT (DeviceCode, WeekCode, DemandYear, DemandWeek, DemandPerWeek, DemandPerDay, WipMin, WipMax,
                 MatGroup, DeviceDesc, MrpController, UoM, StockQty, SourceFile, SnapshotDate, LastSyncDate)
-        VALUES (s.DeviceCode, s.WeekCode, s.DemandYear, s.DemandWeek, s.DemandPerWeek, s.DemandPerDay,
+        VALUES (s.DeviceCode, s.WeekCode, s.DemandYear, s.DemandWeek, s.DemandPerWeek, s.DemandPerDay, s.WipMin, s.WipMax,
                 s.MatGroup, s.DeviceDesc, s.MrpController, s.UoM, s.StockQty, s.SourceFile, s.SnapshotDate, GETDATE())
     WHEN NOT MATCHED BY SOURCE THEN
         DELETE;

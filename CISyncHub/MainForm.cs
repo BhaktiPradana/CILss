@@ -315,8 +315,8 @@ public partial class MainForm : Form
             Font = new Font("Segoe UI", 9F),
             ForeColor = Color.FromArgb(51, 65, 85),
             Text = "• Dynamically reads all YYYYWW week columns (e.g. 202650..202722) per Material (DeviceCode) from sheet ZV28.\n" +
-                   "• Automatically calculates and stores DemandPerDay = DemandPerWeek / 6 alongside DemandPerWeek.\n" +
-                   "• Flexible weekly update: replaces/merges (DeviceCode, WeekCode) so changing weekly schedules stay synced automatically."
+                   "• Automatically calculates DemandPerDay = DemandPerWeek / 6, WipMin = DemandPerDay × 30%, and WipMax = WipMin × 2.\n" +
+                   "• Flexible replace-upsert on (DeviceCode, WeekCode): updates values whenever demand changes across weekly files."
         };
         grpRules.Controls.Add(lblInfo);
 
@@ -1443,7 +1443,7 @@ public partial class MainForm : Form
             if (res.Success)
             {
                 _trayIcon?.ShowBalloonTip(3000, "CI Sync Hub", $"Weekly Demand synced: {res.RecordsUpserted:N0} rows!", ToolTipIcon.Info);
-                MessageBox.Show($"Weekly Demand (ZV28) synchronized successfully!\nUpserted {res.RecordsUpserted:N0} (Device x Week) rows with DemandPerDay = DemandPerWeek / 6.", "Sync Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"Weekly Demand (ZV28) synchronized successfully!\nUpserted {res.RecordsUpserted:N0} rows with DemandPerDay (/6), WipMin (30%), and WipMax (2x WipMin).", "Sync Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {
