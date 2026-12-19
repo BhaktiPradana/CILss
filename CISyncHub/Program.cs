@@ -108,12 +108,39 @@ internal static class Program
 
             bool overallSuccess = true;
 
+            var sources = new List<SyncSourceConfig>
+            {
+                new SyncSourceConfig { Key = "MLS", Name = "Digitmont MLS", Division = "MLS", ConnectionString = sourceMLS, ServerName = @"ETCBTMA03\DIGITMONT", DatabaseName = "digimon_lighting" },
+                new SyncSourceConfig { Key = "OPTIC", Name = "Digitmont OPTIC", Division = "OPTIC", ConnectionString = sourceOptic, ServerName = @"ETCBTMA03\DIGITMONT", DatabaseName = "digimon_vision" },
+                new SyncSourceConfig { Key = "AIS", Name = "Digitmont AIS", Division = "AIS", ConnectionString = sourceAIS, ServerName = @"ETCBTMSQL01\DIGITMONT", DatabaseName = "dbDigitmontDetection" }
+            };
+
             if (runAll || runEmployee)
             {
                 var empService = new EmployeeSyncService(destConnStr, Logger);
                 await empService.EnsureDestinationTableExistsAsync();
                 var empRes = await empService.SyncEmployeesAsync(sourceBTMTime);
                 if (!empRes.Success) overallSuccess = false;
+            }
+
+            // Keep CI_Process, CI_Product, CI_DeviceProcess, CI_MachinesProcess, MasterMachines auto up-to-date
+            if (runAll)
+            {
+                var masterService = new MasterDataSyncService(destConnStr, Logger);
+                var ieCycleService = new IECycleTimeSyncService(destConnStr, Logger);
+                var machProcService = new MachinesProcessSyncService(destConnStr, Logger);
+                await ieCycleService.EnsureDestinationTableExistsAsync();
+                await machProcService.EnsureDestinationTableExistsAsync();
+
+                foreach (var src in sources)
+                {
+                    var mRes = await masterService.SyncSourceAsync(src);
+                    if (!mRes.Success) overallSuccess = false;
+                    var ieRes = await ieCycleService.SyncSourceAsync(src);
+                    if (!ieRes.Success) overallSuccess = false;
+                    var mpRes = await machProcService.SyncSourceAsync(src);
+                    if (!mpRes.Success) overallSuccess = false;
+                }
             }
 
             if (runAll || runYield)
@@ -124,17 +151,31 @@ internal static class Program
                 DateTime startDate = DateTime.Today.AddDays(-daysBack);
                 DateTime endDate = DateTime.Today;
 
-                var sources = new List<SyncSourceConfig>
-                {
-                    new SyncSourceConfig { Key = "MLS", Name = "Digitmont MLS", Division = "MLS", ConnectionString = sourceMLS, ServerName = @"ETCBTMA03\DIGITMONT", DatabaseName = "digimon_lighting" },
-                    new SyncSourceConfig { Key = "OPTIC", Name = "Digitmont OPTIC", Division = "OPTIC", ConnectionString = sourceOptic, ServerName = @"ETCBTMA03\DIGITMONT", DatabaseName = "digimon_vision" },
-                    new SyncSourceConfig { Key = "AIS", Name = "Digitmont AIS", Division = "AIS", ConnectionString = sourceAIS, ServerName = @"ETCBTMSQL01\DIGITMONT", DatabaseName = "dbDigitmontDetection" }
-                };
-
                 foreach (var src in sources)
                 {
                     var res = await yieldService.SyncSourceAsync(src, startDate, endDate);
                     if (!res.Success) overallSuccess = false;
+                }
+            }
+
+            if (runAll)
+            {
+                var pqService = new ProcessQuantitySyncService(destConnStr, Logger);
+                await pqService.EnsureDestinationTableExistsAsync();
+                DateTime startDate = DateTime.Today.AddDays(-daysBack);
+                DateTime endDate = DateTime.Today;
+                foreach (var src in sources)
+                {
+                    var pqRes = await pqService.SyncSourceAsync(src, startDate, endDate);
+                    if (!pqRes.Success) overallSuccess = false;
+                }
+
+                var wipService = new LiveWipSyncService(destConnStr, Logger);
+                await wipService.EnsureDestinationTableExistsAsync();
+                foreach (var src in sources)
+                {
+                    var wRes = await wipService.SyncSourceAsync(src);
+                    if (!wRes.Success) overallSuccess = false;
                 }
             }
 

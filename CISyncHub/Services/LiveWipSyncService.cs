@@ -114,6 +114,9 @@ END;";
                 _logger($"✅ Updated live MachStatus (INPR/IDLE/BYOF/DOWN) for {machUpdated:N0} machines ({source.Division}).");
             }
 
+            var alertSvc = new WipAlertHistoryService(_destConnStr, _logger);
+            await alertSvc.EvaluateAndLogBreachesAsync(source.Division, cancellationToken);
+
             result.Success = true;
         }
         catch (Exception ex)

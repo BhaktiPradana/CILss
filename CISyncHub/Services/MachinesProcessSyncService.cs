@@ -137,7 +137,7 @@ END;
                 return result;
             }
 
-            result.RecordsUpserted = await UpsertToDestinationAsync(dt, cancellationToken);
+            result.RecordsUpserted = await UpsertToDestinationAsync(source.Division, dt, cancellationToken);
             _logger($"✅ Successfully upserted {result.RecordsUpserted:N0} records into [dbo].[CI_MachinesProcess] ({source.Division}).");
 
             result.Success = true;
@@ -457,6 +457,7 @@ WHERE mp.MachCode IS NOT NULL
     }
 
     private async Task<int> UpsertToDestinationAsync(
+        string division,
         DataTable dt,
         CancellationToken cancellationToken)
     {
@@ -518,7 +519,9 @@ WHEN MATCHED THEN
         target.LastSyncDate = GETDATE()
 WHEN NOT MATCHED BY TARGET AND src.rn = 1 THEN
     INSERT (MachCode, ProcCode, WorkCellCode, CurrentCount, MaxCount, Division, LastSyncDate)
-    VALUES (src.MachCode, src.ProcCode, src.WorkCellCode, src.CurrentCount, src.MaxCount, src.Division, GETDATE());
+    VALUES (src.MachCode, src.ProcCode, src.WorkCellCode, src.CurrentCount, src.MaxCount, src.Division, GETDATE())
+WHEN NOT MATCHED BY SOURCE AND target.Division = @Division THEN
+    DELETE;
 
 IF EXISTS (SELECT * FROM sys.tables WHERE name = 'MasterMachines' AND schema_id = SCHEMA_ID('dbo'))
 BEGIN
@@ -538,6 +541,7 @@ DROP TABLE #Stage_MachinesProcess;
         using (var cmdMerge = new SqlCommand(mergeSql, conn))
         {
             cmdMerge.CommandTimeout = 300;
+            cmdMerge.Parameters.AddWithValue("@Division", division);
             int affected = await cmdMerge.ExecuteNonQueryAsync(cancellationToken);
             return dt.Rows.Count;
         }

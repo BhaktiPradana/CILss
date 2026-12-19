@@ -4,6 +4,17 @@
     ViewData["Title"] = "Capacity Device — Multi-Device & Machine Matrix Simulator";
 }
 
+<style>
+    .process-cap-card {
+        cursor: pointer;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .process-cap-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12) !important;
+    }
+</style>
+
 <div class="container-fluid px-4 py-4">
 
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
@@ -874,120 +885,75 @@
                     </div>
                 </div>
 
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle border">
-                        <thead class="table-light text-uppercase small text-muted">
-                            <tr>
-                                <th>Work Center / Machine Matrix</th>
-                                <th>Participating Devices</th>
-                                <th class="text-end">Required Hrs</th>
-                                <th class="text-end">Avail (Normal)</th>
-                                <th class="text-end">Avail (+OT)</th>
-                                <th style="width: 170px;">Utilization %</th>
-                                <th class="text-end">Surplus / Shortage</th>
-                                <th class="text-center">Capacity Status</th>
-                                <th>Machine Recommendation</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @if (res.MachineLoads != null && res.MachineLoads.Count > 0)
-                            {
-                                foreach (var mach in res.MachineLoads)
-                                {
-                                    var util = mach.UtilizationPercent;
-                                    var isBottle = mach.IsBottleneck;
-                                    var isOtNeeded = mach.NeedsOvertime;
-                                    <tr class="@(isBottle ? "table-danger" : (isOtNeeded ? "table-warning" : ""))">
-                                        <td>
-                                            <div class="fw-bold text-dark d-flex align-items-center gap-1">
-                                                <span>@mach.WorkCenter</span>
-                                                @if (mach.ActiveMachinesCount > 1)
-                                                {
-                                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 py-0 px-1 small" style="font-size: 0.72rem;" title="Available machines: @mach.AvailableMachines">
-                                                        @mach.ActiveMachinesCount machines
-                                                    </span>
-                                                }
-                                            </div>
-                                            <div class="text-muted small">@mach.MachineName</div>
-                                            @if (!string.IsNullOrEmpty(mach.AvailableMachines) && mach.ActiveMachinesCount > 1)
+                @if (res.MachineLoads != null && res.MachineLoads.Count > 0)
+                {
+                    var machBottleCnt = res.MachineLoads.Count(m => m.IsBottleneck);
+                    var machOtCnt = res.MachineLoads.Count(m => !m.IsBottleneck && m.NeedsOvertime);
+                    var machOkCnt = res.MachineLoads.Count(m => !m.IsBottleneck && !m.NeedsOvertime);
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-dark fw-semibold mach-card-filter" data-filter="all" onclick="filterProcessCards('machine', 'all', this)">All (@res.MachineLoads.Count)</button>
+                            <button type="button" class="btn btn-outline-danger mach-card-filter" data-filter="bottleneck" onclick="filterProcessCards('machine', 'bottleneck', this)">🔴 Bottleneck (@machBottleCnt)</button>
+                            <button type="button" class="btn btn-outline-warning text-dark mach-card-filter" data-filter="overtime" onclick="filterProcessCards('machine', 'overtime', this)">🟡 Overtime (@machOtCnt)</button>
+                            <button type="button" class="btn btn-outline-success mach-card-filter" data-filter="sufficient" onclick="filterProcessCards('machine', 'sufficient', this)">🟢 Sufficient (@machOkCnt)</button>
+                        </div>
+                        <input type="text" id="machCardSearch" class="form-control form-control-sm" style="max-width: 240px;"
+                               placeholder="Filter process / device..." oninput="filterProcessCards('machine')" />
+                    </div>
+
+                    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3" id="machineCardsGrid">
+                        @for (int mIdx = 0; mIdx < res.MachineLoads.Count; mIdx++)
+                        {
+                            var mach = res.MachineLoads[mIdx];
+                            var util = mach.UtilizationPercent;
+                            var isBottle = mach.IsBottleneck;
+                            var isOtNeeded = mach.NeedsOvertime;
+                            var statusKey = isBottle ? "bottleneck" : (isOtNeeded ? "overtime" : "sufficient");
+                            var borderCls = isBottle ? "border-danger" : (isOtNeeded ? "border-warning" : "border-success");
+                            var badgeCls = isBottle ? "bg-danger text-white" : (isOtNeeded ? "bg-warning text-dark" : "bg-success text-white");
+                            var statusText = isBottle ? "BOTTLENECK" : (isOtNeeded ? "OT NEEDED" : "SUFFICIENT");
+                            var searchTxt = $"{mach.WorkCenter} {mach.MachineName} {string.Join(" ", mach.ContributingDevices)}".ToLowerInvariant();
+                            <div class="col machine-card-col" data-status="@statusKey" data-search="@searchTxt">
+                                <div class="card h-100 shadow-sm rounded-3 border border-start border-4 @borderCls process-cap-card"
+                                     onclick="openProcessDetailModal('machine', @mIdx)"
+                                     title="Klik untuk melihat daftar device &amp; detail kondisi proses">
+                                    <div class="card-body p-3 d-flex flex-column">
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                            <div class="fw-bold text-dark text-truncate" title="@mach.WorkCenter">@mach.WorkCenter</div>
+                                            <span class="badge @badgeCls flex-shrink-0" style="font-size: 0.68rem;">@statusText</span>
+                                        </div>
+                                        <div class="text-muted small text-truncate mb-2" title="@mach.MachineName">
+                                            @mach.MachineName
+                                            @if (mach.ActiveMachinesCount > 1)
                                             {
-                                                <div class="text-secondary" style="font-size: 0.72rem;">Pool: @mach.AvailableMachines</div>
+                                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 ms-1" style="font-size: 0.65rem;">@mach.ActiveMachinesCount mach</span>
                                             }
-                                        </td>
-                                        <td>
-                                            <div class="d-flex flex-wrap gap-1">
-                                                @foreach (var dev in mach.ContributingDevices)
-                                                {
-                                                    var devHrs = mach.DeviceHoursBreakdown.ContainsKey(dev) ? mach.DeviceHoursBreakdown[dev] : 0m;
-                                                    <span class="badge bg-secondary bg-opacity-10 text-dark border small" title="@dev: @devHrs.ToString("N1") hrs">
-                                                        @dev <span class="text-muted">(@devHrs.ToString("N1")h)</span>
-                                                    </span>
-                                                }
-                                            </div>
-                                        </td>
-                                        <td class="text-end fw-bold">@mach.RequiredHours.ToString("N2")</td>
-                                        <td class="text-end text-muted small">@mach.AvailableNormalHours.ToString("N1")</td>
-                                        <td class="text-end text-muted small">@mach.AvailableWithOvertimeHours.ToString("N1")</td>
-                                        <td>
-                                            <div class="d-flex align-items-center gap-2">
-                                                <div class="progress flex-grow-1" style="height: 8px;">
-                                                    <div class="progress-bar @(isBottle ? "bg-danger" : (util > 85 ? "bg-warning" : "bg-success"))"
-                                                         role="progressbar" style="width: @Math.Min(100, util)%;" aria-valuenow="@util" aria-valuemin="0" aria-valuemax="100"></div>
-                                                </div>
-                                                <span class="small fw-bold @(isBottle ? "text-danger" : "text-dark")" style="width: 50px; text-align: right;">
-                                                    @util.ToString("N1")%
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td class="text-end fw-bold @(mach.ShortageOrSurplus >= 0 ? "text-success" : "text-danger")">
-                                            @(mach.ShortageOrSurplus >= 0 ? "+" + mach.ShortageOrSurplus.ToString("N1") : mach.ShortageOrSurplus.ToString("N1")) h
-                                        </td>
-                                        <td class="text-center">
-                                            @if (isBottle)
-                                            {
-                                                <span class="badge bg-danger text-white px-2 py-1">DEFICIT / BOTTLENECK</span>
-                                            }
-                                            else if (isOtNeeded)
-                                            {
-                                                <span class="badge bg-warning text-dark px-2 py-1">SUFFICIENT (WITH OT)</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-success text-white px-2 py-1">SUFFICIENT</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            @if (isBottle)
-                                            {
-                                                <span class="text-danger small fw-bold">
-                                                    ⚠️ Needs @mach.RecommendedMachines Machines (+@(mach.RecommendedMachines - 1))
-                                                </span>
-                                            }
-                                            else if (isOtNeeded)
-                                            {
-                                                <span class="text-warning-emphasis small">
-                                                    1 Machine Sufficient (with @res.OvertimeLimitPercent% OT)
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-success small">
-                                                    1 Machine Sufficient (Normal Shift)
-                                                </span>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                            else
-                            {
-                                <tr>
-                                    <td colspan="9" class="text-center py-3 text-muted">No processes requiring machine hours for the selected devices.</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-baseline small mb-1">
+                                            <span class="text-muted">Req: <strong class="text-dark">@mach.RequiredHours.ToString("N1")h</strong> / @mach.AvailableWithOvertimeHours.ToString("N1")h</span>
+                                            <span class="fw-bold @(isBottle ? "text-danger" : (isOtNeeded ? "text-warning-emphasis" : "text-success"))">@util.ToString("N1")%</span>
+                                        </div>
+                                        <div class="progress mb-2" style="height: 6px;">
+                                            <div class="progress-bar @(isBottle ? "bg-danger" : (util > 85 ? "bg-warning" : "bg-success"))"
+                                                 style="width: @Math.Min(100, util).ToString(System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                                        </div>
+                                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center small">
+                                            <span class="badge bg-light text-dark border">@mach.ContributingDevices.Count Device(s)</span>
+                                            <span class="fw-bold @(mach.ShortageOrSurplus >= 0 ? "text-success" : "text-danger")">
+                                                @(mach.ShortageOrSurplus >= 0 ? "+" + mach.ShortageOrSurplus.ToString("N1") : mach.ShortageOrSurplus.ToString("N1"))h
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-4 text-muted border rounded-3 bg-light">No processes requiring machine hours for the selected devices.</div>
+                }
             </div>
         </div>
 
@@ -1093,93 +1059,67 @@
                     </div>
                 </div>
 
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle border">
-                        <thead class="table-light text-uppercase small text-muted">
-                            <tr>
-                                <th>Work Center / Process Area</th>
-                                <th>Process Description</th>
-                                <th>Participating Devices</th>
-                                <th class="text-end">Required Labor Hrs</th>
-                                <th class="text-end">Exact Needed</th>
-                                <th class="text-end">Base Headcount</th>
-                                <th class="text-end">Overtime Remainder</th>
-                                <th class="text-center">Headcount (0% OT)</th>
-                                <th style="width: 150px;">Labor Share %</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @if (res.LaborLoads != null && res.LaborLoads.Count > 0)
-                            {
-                                foreach (var labor in res.LaborLoads)
-                                {
-                                    <tr>
-                                        <td class="fw-bold text-dark">@labor.WorkCenter</td>
-                                        <td class="text-muted">@labor.ProcessName</td>
-                                        <td>
-                                            <div class="d-flex flex-wrap gap-1">
-                                                @foreach (var dev in labor.ContributingDevices)
-                                                {
-                                                    <span class="badge bg-light text-dark border small">@dev</span>
-                                                }
-                                            </div>
-                                        </td>
-                                        <td class="text-end fw-bold">@labor.TotalLaborHours.ToString("N2")</td>
-                                        <td class="text-end fw-bold text-dark">@labor.ExactHeadcount.ToString("N2")</td>
-                                        <td class="text-end">
-                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">@labor.BaseHeadcount Base Ops</span>
-                                        </td>
-                                        <td class="text-end">
-                                            @if (labor.OvertimeEquivalent > 0)
-                                            {
-                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                                                    +@labor.OvertimeEquivalent.ToString("N2") OT eqv (@labor.OvertimeHoursNeeded.ToString("N1")h)
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-muted">-</span>
-                                            }
-                                        </td>
-                                        <td class="text-center fw-semibold text-secondary">@labor.HeadcountZeroOt</td>
-                                        <td>
-                                            <div class="d-flex align-items-center gap-2">
-                                                <div class="progress flex-grow-1" style="height: 6px;">
-                                                    <div class="progress-bar bg-info" role="progressbar" style="width: @labor.PercentOfTotalLabor%;"></div>
-                                                </div>
-                                                <span class="small text-muted" style="width: 45px; text-align: right;">
-                                                    @labor.PercentOfTotalLabor.ToString("N1")%
-                                                </span>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                        </tbody>
-                        <tfoot class="table-light fw-bold">
-                            <tr>
-                                <td colspan="3">TOTAL DIRECT LABOR</td>
-                                <td class="text-end">@res.TotalRequiredLaborHours.ToString("N2")</td>
-                                <td class="text-end text-primary">@res.TotalExactHeadcount.ToString("N2")</td>
-                                <td class="text-end text-primary">
-                                    <span class="badge bg-primary px-2 py-1">@res.TotalBaseHeadcount Base Ops</span>
-                                </td>
-                                <td class="text-end text-warning-emphasis">
-                                    @if (res.TotalOvertimeEquivalent > 0)
-                                    {
-                                        <span>+@res.TotalOvertimeEquivalent.ToString("N2") OT eqv (@res.TotalOvertimeHours.ToString("N1")h)</span>
-                                    }
-                                    else
-                                    {
-                                        <span>-</span>
-                                    }
-                                </td>
-                                <td class="text-center text-secondary">@res.TotalHeadcountZeroOt Operators</td>
-                                <td>100.0%</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                @if (res.LaborLoads != null && res.LaborLoads.Count > 0)
+                {
+                    var laborOtCnt = res.LaborLoads.Count(l => l.OvertimeEquivalent > 0);
+                    var laborNormCnt = res.LaborLoads.Count(l => l.OvertimeEquivalent <= 0);
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-dark fw-semibold labor-card-filter" data-filter="all" onclick="filterProcessCards('labor', 'all', this)">All (@res.LaborLoads.Count)</button>
+                            <button type="button" class="btn btn-outline-warning text-dark labor-card-filter" data-filter="overtime" onclick="filterProcessCards('labor', 'overtime', this)">🟡 OT Needed (@laborOtCnt)</button>
+                            <button type="button" class="btn btn-outline-success labor-card-filter" data-filter="normal" onclick="filterProcessCards('labor', 'normal', this)">🟢 Normal Shift (@laborNormCnt)</button>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1 small">
+                                Total: @res.TotalRequiredLaborHours.ToString("N1")h · @res.TotalBaseHeadcount Base Ops @(res.TotalOvertimeEquivalent > 0 ? $"+{res.TotalOvertimeEquivalent:N2} OT" : "")
+                            </span>
+                            <input type="text" id="laborCardSearch" class="form-control form-control-sm" style="max-width: 220px;"
+                                   placeholder="Filter labor process / device..." oninput="filterProcessCards('labor')" />
+                        </div>
+                    </div>
+
+                    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3" id="laborCardsGrid">
+                        @for (int lIdx = 0; lIdx < res.LaborLoads.Count; lIdx++)
+                        {
+                            var labor = res.LaborLoads[lIdx];
+                            var hasOt = labor.OvertimeEquivalent > 0;
+                            var statusKey = hasOt ? "overtime" : "normal";
+                            var borderCls = !res.IsLaborCapacityMet ? "border-danger" : (hasOt ? "border-warning" : "border-success");
+                            var badgeCls = !res.IsLaborCapacityMet ? "bg-danger text-white" : (hasOt ? "bg-warning text-dark" : "bg-success text-white");
+                            var badgeTxt = !res.IsLaborCapacityMet ? "DEFICIT" : (hasOt ? $"+{labor.OvertimeEquivalent:N2} OT" : "NORMAL");
+                            var searchTxt = $"{labor.WorkCenter} {labor.ProcessName} {string.Join(" ", labor.ContributingDevices)}".ToLowerInvariant();
+                            <div class="col labor-card-col" data-status="@statusKey" data-search="@searchTxt">
+                                <div class="card h-100 shadow-sm rounded-3 border border-start border-4 @borderCls process-cap-card"
+                                     onclick="openProcessDetailModal('labor', @lIdx)"
+                                     title="Klik untuk melihat daftar device &amp; rincian jam kerja labor">
+                                    <div class="card-body p-3 d-flex flex-column">
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                            <div class="fw-bold text-dark text-truncate" title="@labor.WorkCenter">@labor.WorkCenter</div>
+                                            <span class="badge @badgeCls flex-shrink-0" style="font-size: 0.68rem;">@badgeTxt</span>
+                                        </div>
+                                        <div class="text-muted small text-truncate mb-2" title="@labor.ProcessName">@labor.ProcessName</div>
+                                        <div class="d-flex justify-content-between small mb-1">
+                                            <span class="text-muted">Labor: <strong class="text-dark">@labor.TotalLaborHours.ToString("N1")h</strong></span>
+                                            <span class="fw-bold text-primary">@labor.BaseHeadcount Base Ops <small class="text-muted">(@labor.ExactHeadcount.ToString("N2"))</small></span>
+                                        </div>
+                                        <div class="progress mb-2" style="height: 6px;">
+                                            <div class="progress-bar bg-info" style="width: @Math.Min(100, labor.PercentOfTotalLabor).ToString(System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                                        </div>
+                                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center small">
+                                            <span class="badge bg-light text-dark border">@labor.ContributingDevices.Count Device(s)</span>
+                                            <span class="text-muted fw-semibold">@labor.PercentOfTotalLabor.ToString("N1")% share</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-4 text-muted border rounded-3 bg-light">No direct labor processes found for the selected devices.</div>
+                }
             </div>
         </div>
 
@@ -1252,6 +1192,80 @@
     }
 </div>
 
+<div class="modal fade" id="processDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header text-white p-3" id="procModalHeader" style="background: linear-gradient(135deg, #0f172a, #1d4ed8);">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-light text-dark fw-bold" id="procModalTypeBadge">MACHINE PROCESS</span>
+                        <span class="badge bg-warning text-dark fw-bold" id="procModalStatusBadge">STATUS</span>
+                    </div>
+                    <h5 class="modal-title fw-bold mb-0" id="procModalTitle">Work Center</h5>
+                    <div class="small text-white-50" id="procModalSubtitle">Process detail &amp; participating devices</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="row g-3 mb-3 text-center">
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border">
+                            <div class="small text-muted fw-bold text-uppercase" id="pmKpi1Label">Required Hrs</div>
+                            <div class="fs-5 fw-bold text-dark" id="pmKpi1Val">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border">
+                            <div class="small text-muted fw-bold text-uppercase" id="pmKpi2Label">Available (+OT)</div>
+                            <div class="fs-5 fw-bold text-primary" id="pmKpi2Val">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border">
+                            <div class="small text-muted fw-bold text-uppercase" id="pmKpi3Label">Utilization</div>
+                            <div class="fs-5 fw-bold" id="pmKpi3Val">0%</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border">
+                            <div class="small text-muted fw-bold text-uppercase" id="pmKpi4Label">Recommendation</div>
+                            <div class="small fw-bold text-dark mt-1" id="pmKpi4Val">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-dark fw-semibold pm-dev-filter" onclick="filterModalDevices('ALL', this)">All Devices</button>
+                        <button type="button" class="btn btn-outline-danger pm-dev-filter" onclick="filterModalDevices('BOTTLENECK', this)">🔴 Bottleneck / Error</button>
+                        <button type="button" class="btn btn-outline-warning text-dark pm-dev-filter" onclick="filterModalDevices('OVERTIME', this)">🟡 Overtime</button>
+                        <button type="button" class="btn btn-outline-success pm-dev-filter" onclick="filterModalDevices('SUFFICIENT', this)">🟢 Sufficient</button>
+                    </div>
+                    <input type="text" id="pmDeviceSearch" class="form-control form-control-sm" style="max-width: 240px;"
+                           placeholder="Cari Device Code / Name..." oninput="renderProcessModalDevices();" />
+                </div>
+
+                <div class="table-responsive bg-white rounded-3 shadow-sm" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-dark sticky-top">
+                            <tr>
+                                <th class="ps-3">Device Code</th>
+                                <th>Device Name</th>
+                                <th class="text-end">Demand (pcs/wk)</th>
+                                <th class="text-end" id="pmColUnitHr">Hr / Pcs</th>
+                                <th class="text-end">Required Hrs</th>
+                                <th class="text-end">Load Share</th>
+                                <th class="text-center pe-3">Kondisi / Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="procModalDevicesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
@@ -1266,6 +1280,268 @@
                         name = (g.First().DeviceName ?? g.Key).Replace("\r", " ").Replace("\n", " ").Trim(),
                         steps = g.First().StepCount
                     })));
+
+        @if (Model.HasExecuted && Model.Result != null)
+        {
+            var procJsonOpts = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
+            var machJson = System.Text.Json.JsonSerializer.Serialize(Model.Result.MachineLoads.Select(m => new
+            {
+                m.WorkCenter,
+                m.MachineName,
+                m.ActiveMachinesCount,
+                m.AvailableMachines,
+                m.RequiredHours,
+                m.AvailableNormalHours,
+                m.AvailableWithOvertimeHours,
+                m.UtilizationPercent,
+                m.ShortageOrSurplus,
+                m.IsBottleneck,
+                m.NeedsOvertime,
+                m.RecommendedMachines,
+                m.ContributingDevices,
+                m.DeviceHoursBreakdown
+            }), procJsonOpts);
+            var laborJson = System.Text.Json.JsonSerializer.Serialize(Model.Result.LaborLoads.Select(l => new
+            {
+                l.WorkCenter,
+                l.ProcessName,
+                l.TotalLaborHours,
+                l.ExactHeadcount,
+                l.BaseHeadcount,
+                l.OvertimeEquivalent,
+                l.OvertimeHoursNeeded,
+                l.HeadcountZeroOt,
+                l.PercentOfTotalLabor,
+                l.ContributingDevices
+            }), procJsonOpts);
+            var stepsJson = System.Text.Json.JsonSerializer.Serialize(Model.Result.RoutingSteps.Select(s => new
+            {
+                s.DeviceCode,
+                s.WorkCenter,
+                s.Description,
+                s.DemandUnits,
+                s.MachineHour,
+                s.LaborHour,
+                s.RequiredMachineHours,
+                s.RequiredLaborHours
+            }), procJsonOpts);
+            <text>
+            const simMachineLoads = @Html.Raw(machJson);
+            const simLaborLoads = @Html.Raw(laborJson);
+            const simRoutingSteps = @Html.Raw(stepsJson);
+            const simIsLaborMet = @(Model.Result.IsLaborCapacityMet ? "true" : "false");
+            const simOtLimitPct = @Model.Result.OvertimeLimitPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            </text>
+        }
+        else
+        {
+            <text>
+            const simMachineLoads = [];
+            const simLaborLoads = [];
+            const simRoutingSteps = [];
+            const simIsLaborMet = true;
+            const simOtLimitPct = 10;
+            </text>
+        }
+
+        let currentMachCardFilter = 'all';
+        let currentLaborCardFilter = 'all';
+        let activeModalDevices = [];
+        let activeModalDevFilter = 'ALL';
+
+        function filterProcessCards(kind, statusFilter, btnEl) {
+            if (kind === 'machine') {
+                if (statusFilter) {
+                    currentMachCardFilter = statusFilter;
+                    document.querySelectorAll('.mach-card-filter').forEach(b => {
+                        const isAct = b === btnEl;
+                        const f = b.getAttribute('data-filter');
+                        b.className = 'btn mach-card-filter ' + (isAct
+                            ? (f === 'bottleneck' ? 'btn-danger fw-semibold' : f === 'overtime' ? 'btn-warning text-dark fw-semibold' : f === 'sufficient' ? 'btn-success fw-semibold' : 'btn-dark fw-semibold')
+                            : (f === 'bottleneck' ? 'btn-outline-danger' : f === 'overtime' ? 'btn-outline-warning text-dark' : f === 'sufficient' ? 'btn-outline-success' : 'btn-outline-dark'));
+                    });
+                }
+                const q = (document.getElementById('machCardSearch')?.value || '').trim().toLowerCase();
+                document.querySelectorAll('.machine-card-col').forEach(col => {
+                    const st = col.getAttribute('data-status') || '';
+                    const hay = col.getAttribute('data-search') || '';
+                    const show = (currentMachCardFilter === 'all' || st === currentMachCardFilter) && (!q || hay.includes(q));
+                    col.style.display = show ? '' : 'none';
+                });
+            } else {
+                if (statusFilter) {
+                    currentLaborCardFilter = statusFilter;
+                    document.querySelectorAll('.labor-card-filter').forEach(b => {
+                        const isAct = b === btnEl;
+                        const f = b.getAttribute('data-filter');
+                        b.className = 'btn labor-card-filter ' + (isAct
+                            ? (f === 'overtime' ? 'btn-warning text-dark fw-semibold' : f === 'normal' ? 'btn-success fw-semibold' : 'btn-dark fw-semibold')
+                            : (f === 'overtime' ? 'btn-outline-warning text-dark' : f === 'normal' ? 'btn-outline-success' : 'btn-outline-dark'));
+                    });
+                }
+                const q = (document.getElementById('laborCardSearch')?.value || '').trim().toLowerCase();
+                document.querySelectorAll('.labor-card-col').forEach(col => {
+                    const st = col.getAttribute('data-status') || '';
+                    const hay = col.getAttribute('data-search') || '';
+                    const show = (currentLaborCardFilter === 'all' || st === currentLaborCardFilter) && (!q || hay.includes(q));
+                    col.style.display = show ? '' : 'none';
+                });
+            }
+        }
+
+        // Open process detail popup showing all participating devices & their condition (Bottleneck/Overtime/Sufficient)
+        function openProcessDetailModal(kind, idx) {
+            const header = document.getElementById('procModalHeader');
+            activeModalDevFilter = 'ALL';
+            document.getElementById('pmDeviceSearch').value = '';
+            document.querySelectorAll('.pm-dev-filter').forEach((b, i) => {
+                b.className = i === 0 ? 'btn btn-dark fw-semibold pm-dev-filter'
+                    : (i === 1 ? 'btn btn-outline-danger pm-dev-filter' : (i === 2 ? 'btn btn-outline-warning text-dark pm-dev-filter' : 'btn btn-outline-success pm-dev-filter'));
+            });
+
+            if (kind === 'machine') {
+                const m = simMachineLoads[idx];
+                if (!m) return;
+                const cond = m.isBottleneck ? 'BOTTLENECK' : (m.needsOvertime ? 'OVERTIME' : 'SUFFICIENT');
+                header.style.background = m.isBottleneck
+                    ? 'linear-gradient(135deg, #7f1d1d, #dc2626)'
+                    : (m.needsOvertime ? 'linear-gradient(135deg, #92400e, #d97706)' : 'linear-gradient(135deg, #064e3b, #059669)');
+
+                document.getElementById('procModalTypeBadge').innerText = '⚙️ MACHINE CAPACITY ANALYSIS';
+                document.getElementById('procModalStatusBadge').innerText = m.isBottleneck ? 'DEFICIT / BOTTLENECK' : (m.needsOvertime ? 'SUFFICIENT (WITH OT)' : 'SUFFICIENT');
+                document.getElementById('procModalTitle').innerText = m.workCenter;
+                document.getElementById('procModalSubtitle').innerText = `${m.machineName || m.workCenter} · ${m.activeMachinesCount || 1} Machine(s)${m.availableMachines ? ' · Pool: ' + m.availableMachines : ''}`;
+
+                document.getElementById('pmKpi1Label').innerText = 'Required Mach Hrs';
+                document.getElementById('pmKpi1Val').innerText = Number(m.requiredHours || 0).toFixed(2) + ' h';
+                document.getElementById('pmKpi2Label').innerText = 'Avail Normal / +OT';
+                document.getElementById('pmKpi2Val').innerText = `${Number(m.availableNormalHours || 0).toFixed(1)}h / ${Number(m.availableWithOvertimeHours || 0).toFixed(1)}h`;
+                document.getElementById('pmKpi3Label').innerText = 'Utilization %';
+                document.getElementById('pmKpi3Val').innerText = Number(m.utilizationPercent || 0).toFixed(1) + '%';
+                document.getElementById('pmKpi3Val').className = 'fs-5 fw-bold ' + (m.isBottleneck ? 'text-danger' : (m.needsOvertime ? 'text-warning' : 'text-success'));
+                document.getElementById('pmKpi4Label').innerText = 'Recommendation';
+                document.getElementById('pmKpi4Val').innerText = m.isBottleneck
+                    ? `Needs ${m.recommendedMachines} Machines (+${Math.max(1, m.recommendedMachines - (m.activeMachinesCount || 1))})`
+                    : (m.needsOvertime ? `Sufficient with ${simOtLimitPct}% OT` : 'Sufficient (Normal Shift)');
+                document.getElementById('pmColUnitHr').innerText = 'Mach Hr/Pcs';
+
+                const devMap = m.deviceHoursBreakdown || {};
+                const totalHrs = Number(m.requiredHours || 0);
+                activeModalDevices = (m.contributingDevices || []).map(code => {
+                    const matchedSteps = simRoutingSteps.filter(s =>
+                        (s.deviceCode || '').toUpperCase() === code.toUpperCase() &&
+                        (s.workCenter || '').toUpperCase() === (m.workCenter || '').toUpperCase()
+                    );
+                    const hrs = Number(devMap[code] ?? matchedSteps.reduce((a, b) => a + Number(b.requiredMachineHours || 0), 0));
+                    const demand = matchedSteps.length > 0 ? Number(matchedSteps[0].demandUnits || 0) : 0;
+                    const unitHr = matchedSteps.reduce((a, b) => a + Number(b.machineHour || 0), 0);
+                    const share = totalHrs > 0 ? (hrs / totalHrs) * 100 : 0;
+                    const devCond = unitHr <= 0 && hrs <= 0 ? 'BOTTLENECK' : cond;
+                    const condLabel = unitHr <= 0 && hrs <= 0 ? 'ZERO CYCLE TIME / ERROR' : (cond === 'BOTTLENECK' ? 'BOTTLENECK / DEFICIT' : (cond === 'OVERTIME' ? 'OVERTIME NEEDED' : 'SUFFICIENT'));
+                    return {
+                        code,
+                        name: (deviceMasterMap[code]?.name) || code,
+                        demand,
+                        unitHr,
+                        reqHrs: hrs,
+                        share,
+                        cond: devCond,
+                        condLabel
+                    };
+                }).sort((a, b) => b.reqHrs - a.reqHrs);
+            } else {
+                const l = simLaborLoads[idx];
+                if (!l) return;
+                const cond = !simIsLaborMet ? 'BOTTLENECK' : (l.overtimeEquivalent > 0 ? 'OVERTIME' : 'SUFFICIENT');
+                header.style.background = !simIsLaborMet
+                    ? 'linear-gradient(135deg, #7f1d1d, #dc2626)'
+                    : (l.overtimeEquivalent > 0 ? 'linear-gradient(135deg, #92400e, #d97706)' : 'linear-gradient(135deg, #064e3b, #059669)');
+
+                document.getElementById('procModalTypeBadge').innerText = '👥 DIRECT LABOR CAPACITY ANALYSIS';
+                document.getElementById('procModalStatusBadge').innerText = !simIsLaborMet ? 'LABOR DEFICIT' : (l.overtimeEquivalent > 0 ? 'OVERTIME NEEDED' : 'SUFFICIENT');
+                document.getElementById('procModalTitle').innerText = l.workCenter;
+                document.getElementById('procModalSubtitle').innerText = l.processName || l.workCenter;
+
+                document.getElementById('pmKpi1Label').innerText = 'Required Labor Hrs';
+                document.getElementById('pmKpi1Val').innerText = Number(l.totalLaborHours || 0).toFixed(2) + ' h';
+                document.getElementById('pmKpi2Label').innerText = 'Base / Exact HC';
+                document.getElementById('pmKpi2Val').innerText = `${l.baseHeadcount} Base (${Number(l.exactHeadcount || 0).toFixed(2)})`;
+                document.getElementById('pmKpi3Label').innerText = 'Labor Share %';
+                document.getElementById('pmKpi3Val').innerText = Number(l.percentOfTotalLabor || 0).toFixed(1) + '%';
+                document.getElementById('pmKpi3Val').className = 'fs-5 fw-bold text-info';
+                document.getElementById('pmKpi4Label').innerText = 'OT / Zero-OT HC';
+                document.getElementById('pmKpi4Val').innerText = l.overtimeEquivalent > 0
+                    ? `+${Number(l.overtimeEquivalent).toFixed(2)} OT (${Number(l.overtimeHoursNeeded).toFixed(1)}h) · 0% OT: ${l.headcountZeroOt} Ops`
+                    : `Normal Shift · 0% OT: ${l.headcountZeroOt} Ops`;
+                document.getElementById('pmColUnitHr').innerText = 'Labor Hr/Pcs';
+
+                const totalHrs = Number(l.totalLaborHours || 0);
+                activeModalDevices = (l.contributingDevices || []).map(code => {
+                    const matchedSteps = simRoutingSteps.filter(s =>
+                        (s.deviceCode || '').toUpperCase() === code.toUpperCase() &&
+                        ((s.workCenter || '').toUpperCase() === (l.workCenter || '').toUpperCase() ||
+                         (s.description || '').toUpperCase() === (l.processName || '').toUpperCase())
+                    );
+                    const hrs = matchedSteps.reduce((a, b) => a + Number(b.requiredLaborHours || 0), 0);
+                    const demand = matchedSteps.length > 0 ? Number(matchedSteps[0].demandUnits || 0) : 0;
+                    const unitHr = matchedSteps.reduce((a, b) => a + Number(b.laborHour || 0), 0);
+                    const share = totalHrs > 0 ? (hrs / totalHrs) * 100 : 0;
+                    const devCond = unitHr <= 0 && hrs <= 0 ? 'BOTTLENECK' : cond;
+                    const condLabel = unitHr <= 0 && hrs <= 0 ? 'ZERO LABOR HR / ERROR' : (cond === 'BOTTLENECK' ? 'LABOR DEFICIT' : (cond === 'OVERTIME' ? 'OVERTIME NEEDED' : 'SUFFICIENT'));
+                    return {
+                        code,
+                        name: (deviceMasterMap[code]?.name) || code,
+                        demand,
+                        unitHr,
+                        reqHrs: hrs,
+                        share,
+                        cond: devCond,
+                        condLabel
+                    };
+                }).sort((a, b) => b.reqHrs - a.reqHrs);
+            }
+
+            renderProcessModalDevices();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('processDetailModal')).show();
+        }
+
+        function filterModalDevices(cond, btnEl) {
+            activeModalDevFilter = cond;
+            document.querySelectorAll('.pm-dev-filter').forEach((b, i) => {
+                const isAct = b === btnEl;
+                b.className = 'btn pm-dev-filter ' + (isAct
+                    ? (i === 1 ? 'btn-danger fw-semibold' : i === 2 ? 'btn-warning text-dark fw-semibold' : i === 3 ? 'btn-success fw-semibold' : 'btn-dark fw-semibold')
+                    : (i === 1 ? 'btn-outline-danger' : i === 2 ? 'btn-outline-warning text-dark' : i === 3 ? 'btn-outline-success' : 'btn-outline-dark'));
+            });
+            renderProcessModalDevices();
+        }
+
+        function renderProcessModalDevices() {
+            const tbody = document.getElementById('procModalDevicesBody');
+            if (!tbody) return;
+            const q = (document.getElementById('pmDeviceSearch')?.value || '').trim().toLowerCase();
+            const rows = activeModalDevices.filter(d =>
+                (activeModalDevFilter === 'ALL' || d.cond === activeModalDevFilter) &&
+                (!q || d.code.toLowerCase().includes(q) || (d.name || '').toLowerCase().includes(q))
+            );
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada device pada filter kondisi ini.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map(d => {
+                const bCls = d.cond === 'BOTTLENECK' ? 'bg-danger text-white' : (d.cond === 'OVERTIME' ? 'bg-warning text-dark' : 'bg-success text-white');
+                return `
+                    <tr>
+                        <td class="ps-3 font-monospace fw-bold">${d.code}</td>
+                        <td class="text-muted">${d.name}</td>
+                        <td class="text-end font-monospace">${Number(d.demand || 0).toLocaleString()}</td>
+                        <td class="text-end font-monospace">${Number(d.unitHr || 0).toFixed(4)}</td>
+                        <td class="text-end font-monospace fw-bold">${Number(d.reqHrs || 0).toFixed(2)} h</td>
+                        <td class="text-end font-monospace">${Number(d.share || 0).toFixed(1)}%</td>
+                        <td class="text-center pe-3"><span class="badge ${bCls}">${d.condLabel}</span></td>
+                    </tr>`;
+            }).join('');
+        }
 
         function togglePasteBox() {
             const box = document.getElementById('pasteBoxContainer');

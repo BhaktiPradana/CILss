@@ -175,6 +175,10 @@ END;";
 
             result.RecordsUpserted = await ReplaceWeeklyDemandAsync(dt, cancellationToken);
             _logger($"✅ Upserted & synced {result.RecordsUpserted:N0} rows into [dbo].[CI_WeeklyDemand].");
+
+            var alertSvc = new WipAlertHistoryService(_destConnStr, _logger);
+            await alertSvc.EvaluateAndLogBreachesAsync(null, cancellationToken);
+
             result.Success = true;
         }
         catch (Exception ex)

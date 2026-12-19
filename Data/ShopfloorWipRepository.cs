@@ -417,6 +417,82 @@ public class ShopfloorWipRepository
             staleDays = p.StaleDays
         }));
 
+        // Load historical & latest WIP > WIP MAX breach alerts from CI_WipAlertHistory
+        try
+        {
+            bool hasAlertHistory = await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(1) FROM sys.tables WHERE name = 'CI_WipAlertHistory' AND schema_id = SCHEMA_ID('dbo')") > 0;
+
+            if (hasAlertHistory)
+            {
+                var ap = new DynamicParameters();
+                var aWhere = new List<string> { "ActualWipQty > WipMax" };
+                if (!string.IsNullOrWhiteSpace(filter.Division) && !string.Equals(filter.Division, "All", StringComparison.OrdinalIgnoreCase))
+                {
+                    aWhere.Add("UPPER(LTRIM(RTRIM(Division))) = UPPER(@Division)");
+                    ap.Add("@Division", filter.Division.Trim());
+                }
+                if (!string.IsNullOrWhiteSpace(filter.DeviceCode))
+                {
+                    aWhere.Add("LTRIM(RTRIM(DeviceCode)) = @DeviceCode");
+                    ap.Add("@DeviceCode", filter.DeviceCode.Trim());
+                }
+
+                string alertSql = $@"
+                    SELECT TOP 1500
+                        AlertDate, AlertHour, Division, DeviceCode, ProcCode,
+                        COALESCE(NULLIF(ProcName, ''), ProcCode) AS ProcName,
+                        COALESCE(NULLIF(Area, ''), 'PROD') AS Area,
+                        WeekCode, DemandPerWeek, DemandPerDay, WipMin, WipMax,
+                        ActualWipQty, QueueWipQty, InProcessWipQty, HoldWipQty,
+                        ExcessWipQty, ExcessPercent, LotCount, AlertSeverity, RecordedAt
+                    FROM [dbo].[CI_WipAlertHistory]
+                    WHERE {string.Join(" AND ", aWhere)}
+                    ORDER BY AlertDate DESC, AlertHour DESC, ExcessWipQty DESC";
+
+                var alerts = (await connection.QueryAsync<WipOverMaxAlertItem>(alertSql, ap)).ToList();
+                if (alerts.Count > 0)
+                {
+                    var latestDate = alerts[0].AlertDate;
+                    var latestHour = alerts[0].AlertHour;
+                    foreach (var a in alerts)
+                    {
+                        a.IsLatestSnapshot = (a.AlertDate == latestDate && a.AlertHour == latestHour);
+                    }
+                    result.WipOverMaxAlerts = alerts;
+                    result.ActiveWipOverMaxCount = alerts.Count(a => a.IsLatestSnapshot);
+                    result.WipOverMaxPayloadJson = JsonSerializer.Serialize(alerts.Select(a => new
+                    {
+                        alertDate = a.AlertDate.ToString("dd MMM yyyy"),
+                        alertDateIso = a.AlertDate.ToString("yyyy-MM-dd"),
+                        alertHour = a.AlertHour,
+                        timeLabel = $"{a.AlertDate:dd MMM yyyy} {a.AlertHour:D2}:00",
+                        division = a.Division,
+                        deviceCode = a.DeviceCode,
+                        procCode = a.ProcCode,
+                        procName = a.ProcName,
+                        area = a.Area,
+                        weekCode = a.WeekCode,
+                        demandPerWeek = a.DemandPerWeek,
+                        demandPerDay = a.DemandPerDay,
+                        wipMin = a.WipMin,
+                        wipMax = a.WipMax,
+                        actualWipQty = a.ActualWipQty,
+                        queueWipQty = a.QueueWipQty,
+                        inProcessWipQty = a.InProcessWipQty,
+                        holdWipQty = a.HoldWipQty,
+                        excessWipQty = a.ExcessWipQty,
+                        excessPercent = a.ExcessPercent,
+                        lotCount = a.LotCount,
+                        severity = a.AlertSeverity,
+                        recordedAt = a.RecordedAt.ToString("dd MMM yyyy HH:mm"),
+                        isLatest = a.IsLatestSnapshot
+                    }));
+                }
+            }
+        }
+        catch { }
+
         var mapPayload = new
         {
             isPreviewMode = result.IsPreviewMode,

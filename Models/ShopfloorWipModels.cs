@@ -81,6 +81,32 @@ public class StaleUnclosedPoItem
     public int StaleDays { get; set; }
 }
 
+public class WipOverMaxAlertItem
+{
+    public DateTime AlertDate { get; set; }
+    public int AlertHour { get; set; }
+    public string Division { get; set; } = string.Empty;
+    public string DeviceCode { get; set; } = string.Empty;
+    public string ProcCode { get; set; } = string.Empty;
+    public string ProcName { get; set; } = string.Empty;
+    public string Area { get; set; } = string.Empty;
+    public int WeekCode { get; set; }
+    public decimal DemandPerWeek { get; set; }
+    public decimal DemandPerDay { get; set; }
+    public decimal WipMin { get; set; }
+    public decimal WipMax { get; set; }
+    public decimal ActualWipQty { get; set; }
+    public decimal QueueWipQty { get; set; }
+    public decimal InProcessWipQty { get; set; }
+    public decimal HoldWipQty { get; set; }
+    public decimal ExcessWipQty { get; set; }
+    public decimal ExcessPercent { get; set; }
+    public int LotCount { get; set; }
+    public string AlertSeverity { get; set; } = "OVER_MAX";
+    public DateTime RecordedAt { get; set; }
+    public bool IsLatestSnapshot { get; set; }
+}
+
 public class ShopfloorWipDashboardResult
 {
     public ShopfloorWipFilter Filter { get; set; } = new();
@@ -115,4 +141,8 @@ public class ShopfloorWipDashboardResult
     public int StalePoCount30Days { get; set; }
     public List<StaleUnclosedPoItem> StaleUnclosedPos { get; set; } = new();
     public string StalePosPayloadJson { get; set; } = "[]";
+
+    public int ActiveWipOverMaxCount { get; set; }
+    public List<WipOverMaxAlertItem> WipOverMaxAlerts { get; set; } = new();
+    public string WipOverMaxPayloadJson { get; set; } = "[]";
 }

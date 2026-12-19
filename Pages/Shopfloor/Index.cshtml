@@ -541,6 +541,18 @@
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <button type="button"
+                        class="btn-wip-bell @(res.ActiveWipOverMaxCount > 0 ? "border-danger bg-danger bg-opacity-25" : "")"
+                        onclick="openWipOverMaxModal();"
+                        title="Alert & History: WIP Actual melebihi batas WIP MAX (CI_WipAlertHistory)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+                    </svg>
+                    <span>WIP &gt; Max</span>
+                    <span id="wipOverMaxBadge" class="bell-badge @(res.ActiveWipOverMaxCount > 0 ? "bell-pulse" : "bg-secondary")">
+                        @res.ActiveWipOverMaxCount
+                    </span>
+                </button>
+                <button type="button"
                         class="btn-wip-bell @(res.StalePoCount30Days > 0 ? "has-stale" : "")"
                         onclick="openStalePoModal();"
                         title="Notifikasi PO lama yang belum closed (≥ 30 hari tanpa pergerakan)">
@@ -928,10 +940,108 @@
     </div>
 </div>
 
+<div class="modal fade" id="wipOverMaxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header text-white p-3" style="background: linear-gradient(135deg, #7f1d1d, #dc2626);">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-warning text-dark fw-bold">🚨 WIP OVER MAX ALERT &amp; HISTORY</span>
+                        <span class="badge bg-dark bg-opacity-50 text-white" id="overMaxModeBadge">Snapshot Terbaru</span>
+                    </div>
+                    <h5 class="modal-title fw-bold mb-0">Daftar Device &amp; Process dengan Actual WIP Melebihi WIP MAX</h5>
+                    <div class="small text-white-50">
+                        Sumber data permanen: <span class="font-monospace text-warning">[dbo].[CI_WipAlertHistory]</span> (dibandingkan terhadap <span class="font-monospace">CI_WeeklyDemand.WipMax</span>). Histori tetap tersimpan setiap jam.
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="row g-3 mb-3 text-center">
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-danger">
+                            <div class="small text-muted fw-bold text-uppercase">Total Alert</div>
+                            <div class="fs-4 fw-bold text-danger" id="omKpiCount">0</div>
+                            <div class="small text-muted">Baris pelanggaran WIP Max</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-warning">
+                            <div class="small text-muted fw-bold text-uppercase">Device Terdampak</div>
+                            <div class="fs-4 fw-bold text-warning" id="omKpiDevices">0</div>
+                            <div class="small text-muted">Unique DeviceCode</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-primary">
+                            <div class="small text-muted fw-bold text-uppercase">Total Kelebihan WIP</div>
+                            <div class="fs-4 fw-bold text-primary" id="omKpiExcess">0 pcs</div>
+                            <div class="small text-muted">Actual WIP - WIP Max</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="bg-white p-3 rounded-3 shadow-sm border-start border-4 border-dark">
+                            <div class="small text-muted fw-bold text-uppercase">Overload Tertinggi</div>
+                            <div class="fs-4 fw-bold text-dark" id="omKpiMaxPct">0%</div>
+                            <div class="small text-muted">Di atas batas WIP Max</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-danger fw-bold" id="btnOmLatest" onclick="setOverMaxView('latest');">🔴 Alert Terbaru</button>
+                            <button type="button" class="btn btn-outline-secondary" id="btnOmHistory" onclick="setOverMaxView('history');">📜 Semua History</button>
+                        </div>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-dark fw-bold" id="btnOmSevAll" onclick="setOverMaxSeverity('ALL');">All</button>
+                            <button type="button" class="btn btn-outline-danger" id="btnOmSevCrit" onclick="setOverMaxSeverity('CRITICAL');">🔥 Critical (≥2x)</button>
+                            <button type="button" class="btn btn-outline-warning text-dark" id="btnOmSevOver" onclick="setOverMaxSeverity('OVER_MAX');">⚠️ Over Max</button>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-grow-1 justify-content-end">
+                        <input type="text" id="overMaxSearchInput" class="form-control form-control-sm"
+                               style="max-width: 240px;" placeholder="Cari Device / Process / Tanggal..."
+                               oninput="renderWipOverMaxTable();" />
+                        <button type="button" class="btn btn-success btn-sm fw-semibold text-nowrap" onclick="exportWipOverMaxCsv();">
+                            📥 Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive bg-white rounded-3 shadow-sm" style="max-height: 430px; overflow-y: auto;">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-dark sticky-top">
+                            <tr>
+                                <th class="ps-3">Waktu</th>
+                                <th>Div</th>
+                                <th>Device Code</th>
+                                <th>Process</th>
+                                <th class="text-center">Week</th>
+                                <th class="text-end">WIP Max</th>
+                                <th class="text-end">Actual WIP</th>
+                                <th class="text-end">Excess (+)</th>
+                                <th class="text-end">Overload</th>
+                                <th class="text-center">Severity</th>
+                                <th class="text-center pe-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wipOverMaxTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 <script>
     const mapPayload = @Html.Raw(Model.Result.MapPayloadJson);
     const stalePosData = @Html.Raw(Model.Result.StalePosPayloadJson);
+    const wipOverMaxData = @Html.Raw(Model.Result.WipOverMaxPayloadJson);
+    let currentOverMaxView = 'latest';
+    let currentOverMaxSeverity = 'ALL';
     let currentStaleThresholdDays = @Model.Result.StalePoDefaultThresholdDays;
     let currentViewMode = '3d';
     let camScale = 0.92;
@@ -1222,6 +1332,125 @@
 
         filterInspectorLots(defaultTab || 'ALL');
         bootstrap.Modal.getOrCreateInstance(document.getElementById('stationInspectorModal')).show();
+    }
+
+    function openWipOverMaxModal() {
+        renderWipOverMaxTable();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('wipOverMaxModal')).show();
+    }
+
+    function setOverMaxView(mode) {
+        currentOverMaxView = mode;
+        document.getElementById('btnOmLatest').className = mode === 'latest' ? 'btn btn-danger fw-bold' : 'btn btn-outline-secondary';
+        document.getElementById('btnOmHistory').className = mode === 'history' ? 'btn btn-danger fw-bold' : 'btn btn-outline-secondary';
+        const badge = document.getElementById('overMaxModeBadge');
+        if (badge) badge.innerText = mode === 'latest' ? 'Snapshot Terbaru' : 'Semua History';
+        renderWipOverMaxTable();
+    }
+
+    function setOverMaxSeverity(sev) {
+        currentOverMaxSeverity = sev;
+        document.getElementById('btnOmSevAll').className = sev === 'ALL' ? 'btn btn-dark fw-bold' : 'btn btn-outline-secondary';
+        document.getElementById('btnOmSevCrit').className = sev === 'CRITICAL' ? 'btn btn-danger fw-bold' : 'btn btn-outline-danger';
+        document.getElementById('btnOmSevOver').className = sev === 'OVER_MAX' ? 'btn btn-warning text-dark fw-bold' : 'btn btn-outline-warning text-dark';
+        renderWipOverMaxTable();
+    }
+
+    function getFilteredWipOverMax() {
+        const q = (document.getElementById('overMaxSearchInput')?.value || '').trim().toLowerCase();
+        return (wipOverMaxData || []).filter(r => {
+            if (currentOverMaxView === 'latest' && !r.isLatest) return false;
+            if (currentOverMaxSeverity !== 'ALL' && r.severity !== currentOverMaxSeverity) return false;
+            if (!q) return true;
+            return (r.deviceCode || '').toLowerCase().includes(q)
+                || (r.procCode || '').toLowerCase().includes(q)
+                || (r.procName || '').toLowerCase().includes(q)
+                || (r.division || '').toLowerCase().includes(q)
+                || (r.timeLabel || '').toLowerCase().includes(q);
+        });
+    }
+
+    function renderWipOverMaxTable() {
+        const rows = getFilteredWipOverMax();
+        const tbody = document.getElementById('wipOverMaxTableBody');
+        if (!tbody) return;
+
+        const uniqueDevices = new Set(rows.map(r => r.deviceCode)).size;
+        const totalExcess = rows.reduce((sum, r) => sum + (Number(r.excessWipQty) || 0), 0);
+        const maxPct = rows.length > 0 ? Math.max(...rows.map(r => Number(r.excessPercent) || 0)) : 0;
+
+        document.getElementById('omKpiCount').innerText = rows.length.toLocaleString();
+        document.getElementById('omKpiDevices').innerText = uniqueDevices.toLocaleString();
+        document.getElementById('omKpiExcess').innerText = formatQty(totalExcess) + ' pcs';
+        document.getElementById('omKpiMaxPct').innerText = '+' + maxPct.toFixed(1) + '%';
+
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="11" class="text-center text-muted py-4">✅ Tidak ada pelanggaran WIP &gt; WIP MAX pada filter ini.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map(r => {
+            const sevBadge = r.severity === 'CRITICAL'
+                ? '<span class="badge bg-danger">🔥 CRITICAL</span>'
+                : '<span class="badge bg-warning text-dark">⚠️ OVER MAX</span>';
+            const safeDev = (r.deviceCode || '').replace(/'/g, "\\'");
+            return `
+                <tr>
+                    <td class="ps-3 text-nowrap text-muted">${r.timeLabel}</td>
+                    <td><span class="badge bg-light text-dark border">${r.division}</span></td>
+                    <td class="font-monospace fw-bold">${r.deviceCode}</td>
+                    <td>
+                        <div class="fw-semibold">${r.procName}</div>
+                        <div class="text-muted font-monospace" style="font-size:0.72rem;">${r.procCode} · ${r.lotCount} lot(s)</div>
+                    </td>
+                    <td class="text-center font-monospace">${r.weekCode}</td>
+                    <td class="text-end font-monospace">${formatQty(r.wipMax)}</td>
+                    <td class="text-end font-monospace fw-bold text-danger" title="Queue: ${formatQty(r.queueWipQty)} | TRIN: ${formatQty(r.inProcessWipQty)} | HOLD: ${formatQty(r.holdWipQty)}">${formatQty(r.actualWipQty)}</td>
+                    <td class="text-end font-monospace fw-bold text-danger">+${formatQty(r.excessWipQty)}</td>
+                    <td class="text-end font-monospace">+${Number(r.excessPercent).toFixed(1)}%</td>
+                    <td class="text-center">${sevBadge}</td>
+                    <td class="text-center pe-3">
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2"
+                                onclick="locateOverMaxOnMap('${safeDev}');">📍 Locate</button>
+                    </td>
+                </tr>`;
+        }).join('');
+    }
+
+    function locateOverMaxOnMap(deviceCode) {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('wipOverMaxModal'));
+        if (modal) modal.hide();
+        const inp = document.getElementById('mapLocatorInput');
+        if (inp) {
+            inp.value = deviceCode;
+            locateOnMap(deviceCode);
+            document.getElementById('mapViewport')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    function exportWipOverMaxCsv() {
+        const rows = getFilteredWipOverMax();
+        if (rows.length === 0) return;
+        const headers = ['AlertDate', 'AlertHour', 'Division', 'DeviceCode', 'ProcCode', 'ProcName', 'WeekCode', 'DemandPerWeek', 'DemandPerDay', 'WipMin', 'WipMax', 'ActualWipQty', 'QueueWipQty', 'InProcessWipQty', 'HoldWipQty', 'ExcessWipQty', 'ExcessPercent', 'LotCount', 'Severity', 'RecordedAt'];
+        const csvLines = [headers.join(',')];
+        rows.forEach(r => {
+            const vals = [
+                r.alertDateIso, r.alertHour, r.division, r.deviceCode, r.procCode, r.procName,
+                r.weekCode, r.demandPerWeek, r.demandPerDay, r.wipMin, r.wipMax, r.actualWipQty,
+                r.queueWipQty, r.inProcessWipQty, r.holdWipQty, r.excessWipQty, r.excessPercent,
+                r.lotCount, r.severity, r.recordedAt
+            ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+            csvLines.push(vals.join(','));
+        });
+        const blob = new Blob([csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `WIP_OverMax_AlertHistory_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     }
 
     // Stale unclosed PO bell notification modal & CSV export
