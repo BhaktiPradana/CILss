@@ -493,53 +493,62 @@ public class ShopfloorWipRepository
         }
         catch { }
 
-        var mapPayload = new
+        // Only serialize heavy 3D/2D map payload when a specific DeviceCode is selected
+        bool renderMap = !string.IsNullOrWhiteSpace(filter.DeviceCode);
+        if (renderMap)
         {
-            isPreviewMode = result.IsPreviewMode,
-            stations = stations.Select(s => new
+            var mapPayload = new
             {
-                procCode = s.ProcCode,
-                procName = s.ProcName,
-                procSeq = s.ProcSeq,
-                area = s.Area,
-                division = s.Division,
-                machineCount = s.MachineCount,
-                inprMachines = s.RunningMachinesCount,
-                idleMachines = s.IdleMachinesCount,
-                byofMachines = s.BuyoffMachinesCount,
-                downMachines = s.DownMachinesCount,
-                iconType = s.MachineTypeIcon,
-                queueQty = s.QueueWipQty,
-                queueLots = s.QueueLotCount,
-                inProcessQty = s.InProcessWipQty,
-                inProcessLots = s.InProcessLotCount,
-                holdQty = s.HoldWipQty,
-                holdLots = s.HoldLotCount,
-                totalQty = s.TotalStationWipQty,
-                totalLots = s.TotalStationLots,
-                avgAgingHours = s.AvgAgingHours,
-                maxAgingHours = s.MaxAgingHours,
-                topDevices = s.TopDevices,
-                lots = s.Lots.Take(100).Select(l => new
+                isPreviewMode = result.IsPreviewMode,
+                stations = stations.Select(s => new
                 {
-                    division = l.Division,
-                    deviceCode = l.DeviceCode,
-                    deviceName = l.DeviceName,
-                    poNumber = l.PONumber,
-                    serialPaperNo = l.SerialPaperNo,
-                    wipQty = l.WipQty,
-                    transStatus = l.TransStatus,
-                    wipCategory = l.WipCategory,
-                    currentProcess = l.CurrentProcess,
-                    nextProcess = l.NextProcess,
-                    agingHours = l.AgingHours,
-                    currentProcessDate = l.CurrentProcessDate?.ToString("dd MMM yyyy HH:mm") ?? "-",
-                    holdRemark = l.HoldRemark,
-                    holdEng = l.HoldEng
+                    procCode = s.ProcCode,
+                    procName = s.ProcName,
+                    procSeq = s.ProcSeq,
+                    area = s.Area,
+                    division = s.Division,
+                    machineCount = s.MachineCount,
+                    inprMachines = s.RunningMachinesCount,
+                    idleMachines = s.IdleMachinesCount,
+                    byofMachines = s.BuyoffMachinesCount,
+                    downMachines = s.DownMachinesCount,
+                    iconType = s.MachineTypeIcon,
+                    queueQty = s.QueueWipQty,
+                    queueLots = s.QueueLotCount,
+                    inProcessQty = s.InProcessWipQty,
+                    inProcessLots = s.InProcessLotCount,
+                    holdQty = s.HoldWipQty,
+                    holdLots = s.HoldLotCount,
+                    totalQty = s.TotalStationWipQty,
+                    totalLots = s.TotalStationLots,
+                    avgAgingHours = s.AvgAgingHours,
+                    maxAgingHours = s.MaxAgingHours,
+                    topDevices = s.TopDevices,
+                    lots = s.Lots.Take(100).Select(l => new
+                    {
+                        division = l.Division,
+                        deviceCode = l.DeviceCode,
+                        deviceName = l.DeviceName,
+                        poNumber = l.PONumber,
+                        serialPaperNo = l.SerialPaperNo,
+                        wipQty = l.WipQty,
+                        transStatus = l.TransStatus,
+                        wipCategory = l.WipCategory,
+                        currentProcess = l.CurrentProcess,
+                        nextProcess = l.NextProcess,
+                        agingHours = l.AgingHours,
+                        currentProcessDate = l.CurrentProcessDate?.ToString("dd MMM yyyy HH:mm") ?? "-",
+                        holdRemark = l.HoldRemark,
+                        holdEng = l.HoldEng
+                    })
                 })
-            })
-        };
-        result.MapPayloadJson = JsonSerializer.Serialize(mapPayload);
+            };
+            result.MapPayloadJson = JsonSerializer.Serialize(mapPayload);
+        }
+        else
+        {
+            result.MapPayloadJson = "{\"isPreviewMode\":false,\"stations\":[]}";
+        }
 
         return result;
     }

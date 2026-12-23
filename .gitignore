@@ -484,6 +484,7 @@ $RECYCLE.BIN/
 RelationDB.txt
 DB.txt
 timesoft.txt
+*timesoft*.txt
 *_DB.txt
 error*.txt
 *.bak

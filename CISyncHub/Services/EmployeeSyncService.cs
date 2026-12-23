@@ -69,22 +69,31 @@ END;";
             using (var sourceConn = new SqlConnection(sourceConnStr))
             {
                 await sourceConn.OpenAsync(cancellationToken);
-                // Active employee filter covering Timesoft/BTMTime status flags and termination date
+                // Timesoft/BTMTime active employee query: trims nchar/char columns, handles 1900-01-01 sentinel date, and deduplicates EMP_NO
                 const string query = @"
-                    SELECT
-                        EMP_NO,
-                        EMP_NAME,
-                        DEPARTMENT_CODE,
-                        COST_CENTRE_CODE,
-                        SECTION_CODE,
-                        WORKGROUP,
-                        PATTERN_CODE
-                    FROM EMPLOYEE WITH (NOLOCK)
-                    WHERE (
-                        TERMINATION_STATUS IS NULL
-                        OR UPPER(LTRIM(RTRIM(TERMINATION_STATUS))) IN ('', 'N', 'NO', '0', 'A')
+                    ;WITH ActiveEmp AS (
+                        SELECT
+                            LTRIM(RTRIM(CAST(EMP_NO AS NVARCHAR(20)))) AS EMP_NO,
+                            COALESCE(NULLIF(LTRIM(RTRIM(CAST(EMP_NAME AS NVARCHAR(100)))), ''), LTRIM(RTRIM(CAST(EMP_NO AS NVARCHAR(20))))) AS EMP_NAME,
+                            NULLIF(LTRIM(RTRIM(CAST(DEPARTMENT_CODE AS NVARCHAR(50)))), '') AS DEPARTMENT_CODE,
+                            NULLIF(LTRIM(RTRIM(CAST(COST_CENTRE_CODE AS NVARCHAR(50)))), '') AS COST_CENTRE_CODE,
+                            NULLIF(LTRIM(RTRIM(CAST(SECTION_CODE AS NVARCHAR(50)))), '') AS SECTION_CODE,
+                            NULLIF(LTRIM(RTRIM(CAST(WORKGROUP AS NVARCHAR(50)))), '') AS WORKGROUP,
+                            NULLIF(LTRIM(RTRIM(CAST(PATTERN_CODE AS NVARCHAR(50)))), '') AS PATTERN_CODE,
+                            ROW_NUMBER() OVER (PARTITION BY LTRIM(RTRIM(CAST(EMP_NO AS NVARCHAR(20)))) ORDER BY EMP_NO) AS rn
+                        FROM EMPLOYEE WITH (NOLOCK)
+                        WHERE EMP_NO IS NOT NULL
+                          AND LTRIM(RTRIM(CAST(EMP_NO AS NVARCHAR(20)))) <> ''
+                          AND UPPER(LTRIM(RTRIM(ISNULL(TERMINATION_STATUS, '')))) IN ('AC', '', 'A', 'N', '0')
+                          AND (
+                              TERMINATION_DATE IS NULL
+                              OR TERMINATION_DATE <= '1901-01-01'
+                              OR TERMINATION_DATE > GETDATE()
+                          )
                     )
-                    AND (TERMINATION_DATE IS NULL OR TERMINATION_DATE > GETDATE())";
+                    SELECT EMP_NO, EMP_NAME, DEPARTMENT_CODE, COST_CENTRE_CODE, SECTION_CODE, WORKGROUP, PATTERN_CODE
+                    FROM ActiveEmp
+                    WHERE rn = 1";
 
                 using var cmd = new SqlCommand(query, sourceConn);
                 cmd.CommandTimeout = 120;
@@ -128,7 +137,7 @@ END;";
                 try
                 {
                     _logger("Refreshing records in CI_Employee table...");
-                    using (var cmdClear = new SqlCommand("TRUNCATE TABLE CI_Employee", destConn, tx))
+                    using (var cmdClear = new SqlCommand("DELETE FROM [dbo].[CI_Employee]", destConn, tx))
                     {
                         await cmdClear.ExecuteNonQueryAsync(cancellationToken);
                     }

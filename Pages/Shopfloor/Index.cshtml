@@ -659,61 +659,76 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
-        <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div>
-                <h5 class="fw-bold text-dark mb-0">🗺️ Shopfloor WIP Map</h5>
-                <p class="text-muted small mb-0">
-                    Click any <strong>3D Machine Station</strong> or <strong>3D WIP Storage Rack</strong> to inspect PO numbers, Serial Papers, Qty, and Aging. Drag to pan, scroll/buttons to zoom.
-                </p>
+    @if (!string.IsNullOrWhiteSpace(f.DeviceCode))
+    {
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">🗺️ Shopfloor WIP Map — <span class="font-monospace text-primary">@f.DeviceCode</span></h5>
+                    <p class="text-muted small mb-0">
+                        Click any <strong>3D Machine Station</strong> or <strong>3D WIP Storage Rack</strong> to inspect PO numbers, Serial Papers, Qty, and Aging. Drag to pan, scroll/buttons to zoom.
+                    </p>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <label class="small text-muted fw-semibold mb-0">Stations / Aisle:</label>
+                    <select id="selStationsPerAisle" class="form-select form-select-sm" style="width: 75px;" onchange="render3DLabyrinthMap();">
+                        <option value="3" selected>3</option>
+                        <option value="4">4</option>
+                        <option value="2">2</option>
+                    </select>
+                </div>
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <label class="small text-muted fw-semibold mb-0">Stations / Aisle:</label>
-                <select id="selStationsPerAisle" class="form-select form-select-sm" style="width: 75px;" onchange="render3DLabyrinthMap();">
-                    <option value="3" selected>3</option>
-                    <option value="4">4</option>
-                    <option value="2">2</option>
-                </select>
+            <div class="card-body p-0">
+                <div class="map-viewport" id="mapViewport">
+
+                    <div class="map-locator-overlay">
+                        <span class="text-info small fw-bold">📍 Locate:</span>
+                        <input type="text" id="mapLocatorInput" class="form-control form-control-sm bg-dark text-white border-secondary"
+                               style="width: 190px; font-size: 0.78rem;" placeholder="PO / SerialPaper / Device..." oninput="locateOnMap(this.value);" />
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 text-white" onclick="clearMapLocator();">✕</button>
+                        <span id="mapLocatorCount" class="badge bg-warning text-dark d-none" style="font-size: 0.7rem;"></span>
+                    </div>
+
+                    <div class="map-overlay-toolbar">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" id="btnMode3D" class="btn btn-info fw-bold" onclick="setCameraMode('3d');">🧊 3D</button>
+                            <button type="button" id="btnMode2D" class="btn btn-outline-light" onclick="setCameraMode('2d');">📐 2D</button>
+                        </div>
+                        <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="zoomMap(0.12);" title="Zoom In">＋</button>
+                        <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="zoomMap(-0.12);" title="Zoom Out">－</button>
+                        <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="resetCamera();" title="Reset 3D View">⟲</button>
+                    </div>
+
+                    <div class="map-camera mode-3d" id="mapCamera">
+                        <div class="iso-floor-slab" id="isoFloorSlab">
+                            <div class="floor-corner-tag">▶ LINE ENTRY · RAW / LOADING</div>
+                            <div class="labyrinth-aisles" id="labyrinthContainer"></div>
+                            <div class="floor-exit-tag">FINISHED GOODS / PACKING EXIT ▶</div>
+                        </div>
+                    </div>
+
+                    <div class="map-legend-overlay">
+                        <span class="d-inline-flex align-items-center gap-1"><span class="pill-trot">WIP RACK</span> TROT Queue (Next Process)</span>
+                        <span class="d-inline-flex align-items-center gap-1"><span class="pill-trin">TRIN</span> Running in Machine (Current)</span>
+                        <span class="d-inline-flex align-items-center gap-1"><span class="pill-hold">HOLD</span> Blocked at Current Process</span>
+                        <span class="text-white-50">· Click any rack/machine for PO details</span>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="card-body p-0">
-            <div class="map-viewport" id="mapViewport">
-
-                <div class="map-locator-overlay">
-                    <span class="text-info small fw-bold">📍 Locate:</span>
-                    <input type="text" id="mapLocatorInput" class="form-control form-control-sm bg-dark text-white border-secondary"
-                           style="width: 190px; font-size: 0.78rem;" placeholder="PO / SerialPaper / Device..." oninput="locateOnMap(this.value);" />
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 text-white" onclick="clearMapLocator();">✕</button>
-                    <span id="mapLocatorCount" class="badge bg-warning text-dark d-none" style="font-size: 0.7rem;"></span>
-                </div>
-
-                <div class="map-overlay-toolbar">
-                    <div class="btn-group btn-group-sm" role="group">
-                        <button type="button" id="btnMode3D" class="btn btn-info fw-bold" onclick="setCameraMode('3d');">🧊 3D</button>
-                        <button type="button" id="btnMode2D" class="btn btn-outline-light" onclick="setCameraMode('2d');">📐 2D</button>
-                    </div>
-                    <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="zoomMap(0.12);" title="Zoom In">＋</button>
-                    <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="zoomMap(-0.12);" title="Zoom Out">－</button>
-                    <button type="button" class="btn btn-outline-light btn-sm px-2" onclick="resetCamera();" title="Reset 3D View">⟲</button>
-                </div>
-
-                <div class="map-camera mode-3d" id="mapCamera">
-                    <div class="iso-floor-slab" id="isoFloorSlab">
-                        <div class="floor-corner-tag">▶ LINE ENTRY · RAW / LOADING</div>
-                        <div class="labyrinth-aisles" id="labyrinthContainer"></div>
-                        <div class="floor-exit-tag">FINISHED GOODS / PACKING EXIT ▶</div>
-                    </div>
-                </div>
-
-                <div class="map-legend-overlay">
-                    <span class="d-inline-flex align-items-center gap-1"><span class="pill-trot">WIP RACK</span> TROT Queue (Next Process)</span>
-                    <span class="d-inline-flex align-items-center gap-1"><span class="pill-trin">TRIN</span> Running in Machine (Current)</span>
-                    <span class="d-inline-flex align-items-center gap-1"><span class="pill-hold">HOLD</span> Blocked at Current Process</span>
-                    <span class="text-white-50">· Click any rack/machine for PO details</span>
-                </div>
+    }
+    else
+    {
+        <div class="alert alert-light border shadow-sm rounded-4 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2 py-3 px-4">
+            <div class="small text-muted">
+                🗺️ <strong>3D / 2D Shopfloor Map</strong> hanya ditampilkan saat memilih <strong>Device Code spesifik</strong> agar halaman tetap ringan &amp; cepat.
+                Seluruh KPI, <strong>Alert WIP &gt; Max</strong>, dan <strong>Notifikasi PO Lama</strong> tetap aktif untuk semua device.
             </div>
+            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" onclick="document.getElementById('selDeviceCode')?.focus();">
+                Pilih Device Code ↑
+            </button>
         </div>
-    </div>
+    }
 
     <div class="card border-0 shadow-sm rounded-4">
         <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -1425,6 +1440,10 @@
             inp.value = deviceCode;
             locateOnMap(deviceCode);
             document.getElementById('mapViewport')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+            const url = new URL(window.location.href);
+            url.searchParams.set('Filter.DeviceCode', deviceCode);
+            window.location.href = url.toString();
         }
     }
 
@@ -1517,6 +1536,7 @@
             const ageCls = p.staleDays >= 90 ? 'bg-danger text-white'
                 : (p.staleDays >= 60 ? 'bg-warning text-dark' : 'bg-secondary text-white');
             const safePo = (p.poNumber || '').replace(/'/g, "\\'");
+            const safeDev = (p.deviceCode || '').replace(/'/g, "\\'");
             return `
                 <tr>
                     <td class="ps-3"><span class="badge bg-light text-dark border">${p.division}</span></td>
@@ -1533,7 +1553,7 @@
                     <td class="text-end"><span class="badge ${ageCls}">${p.staleDays} hari</span></td>
                     <td class="text-center pe-3">
                         <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
-                                onclick="locateStalePoOnMap('${safePo}');" title="Tampilkan posisi PO ini di Peta 3D">
+                                onclick="locateStalePoOnMap('${safePo}', '${safeDev}');" title="Tampilkan posisi PO ini di Peta 3D">
                             📍 Locate
                         </button>
                     </td>
@@ -1541,7 +1561,7 @@
         }).join('');
     }
 
-    function locateStalePoOnMap(poNumber) {
+    function locateStalePoOnMap(poNumber, deviceCode) {
         const modalEl = document.getElementById('stalePoModal');
         const modal = bootstrap.Modal.getInstance(modalEl);
         if (modal) modal.hide();
@@ -1551,6 +1571,11 @@
             inp.value = poNumber;
             locateOnMap(poNumber);
             document.getElementById('mapViewport')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (deviceCode) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('Filter.DeviceCode', deviceCode);
+            url.searchParams.set('Filter.SearchTerm', poNumber);
+            window.location.href = url.toString();
         }
     }
 
