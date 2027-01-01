@@ -17,9 +17,10 @@ using CISyncHub.Models;
 
 namespace CISyncHub.Services;
 
-// Syncs monthly AMCI Project Savings Tracker Excel workbooks (from synced OneDrive/SharePoint monthly folders, local files, or SharePoint URL) into CI_SavingsProductLineMap, CI_SavingsProject, and CI_SavingsMonthly
+// Syncs monthly AMCI Project Savings Tracker Excel workbooks into CI_LSS with immutable Initial Savings baseline lock & 12-month rolling forecast normalization
 public class SavingsTrackerSyncService
 {
+    private const int StandardRollingMonths = 12;
     private static readonly Regex CellColRegex = new(@"^([A-Z]+)", RegexOptions.Compiled);
     private static readonly Regex MonthFolderRegex = new(@"\b(0?[1-9]|1[0-2])\s*[-_]\s*([A-Za-z]+)", RegexOptions.Compiled);
     private static readonly Dictionary<string, int> MonthNameMap = new(StringComparer.OrdinalIgnoreCase)
@@ -65,41 +66,62 @@ END;
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'CI_SavingsProject' AND schema_id = SCHEMA_ID('dbo'))
 BEGIN
     CREATE TABLE [dbo].[CI_SavingsProject] (
-        [ProjectID]            NVARCHAR(50)   NOT NULL,
-        [ProjectName]          NVARCHAR(300)  NOT NULL,
-        [ProjectStatus]        NVARCHAR(100)  NULL,
-        [SavingStatus]         NVARCHAR(100)  NULL,
-        [ProjectLead]          NVARCHAR(150)  NULL,
-        [ProductLine]          NVARCHAR(150)  NULL,
-        [Department]           NVARCHAR(150)  NOT NULL,
-        [BusinessUnit]         NVARCHAR(150)  NULL,
-        [ProductivityRule]     NVARCHAR(200)  NULL,
-        [SavingsType]          NVARCHAR(100)  NULL,
-        [Site]                 NVARCHAR(50)   NULL,
-        [SustainEta]           NVARCHAR(50)   NULL,
-        [SdaisStatus]          NVARCHAR(50)   NULL,
-        [RunRateSavingsUsd]    DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [PlanTotalUsd]         DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [ActualPriorYearUsd]   DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [ActualYtdUsd]         DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [ForecastRemainingUsd] DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [ForecastFutureUsd]    DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [TotalActualUsd]       DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [TotalForecastUsd]     DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [TotalSavingsUsd]      DECIMAL(18, 2) NOT NULL DEFAULT (0),
-        [FiscalYear]           INT            NOT NULL DEFAULT (2026),
-        [ReportMonth]          NVARCHAR(30)   NULL,
-        [SourceFile]           NVARCHAR(300)  NULL,
-        [LastSyncDate]         DATETIME       NOT NULL DEFAULT (GETDATE()),
+        [ProjectID]              NVARCHAR(50)   NOT NULL,
+        [ProjectName]            NVARCHAR(300)  NOT NULL,
+        [ProjectStatus]          NVARCHAR(100)  NULL,
+        [SavingStatus]           NVARCHAR(100)  NULL,
+        [ProjectLead]            NVARCHAR(150)  NULL,
+        [ProductLine]            NVARCHAR(150)  NULL,
+        [Department]             NVARCHAR(150)  NOT NULL,
+        [BusinessUnit]           NVARCHAR(150)  NULL,
+        [ProductivityRule]       NVARCHAR(200)  NULL,
+        [SavingsType]            NVARCHAR(100)  NULL,
+        [Site]                   NVARCHAR(50)   NULL,
+        [SustainEta]             NVARCHAR(50)   NULL,
+        [SdaisStatus]            NVARCHAR(50)   NULL,
+        [InitialCommitmentMonth] DATE           NULL,
+        [InitialSavingsUsd]      DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [InitialTotal12MUsd]     DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [InitialSourceFile]      NVARCHAR(300)  NULL,
+        [ActualMonthsCount]      INT            NOT NULL DEFAULT (0),
+        [ForecastMonthsCount]    INT            NOT NULL DEFAULT (0),
+        [RunRateSavingsUsd]      DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [PlanTotalUsd]           DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [ActualPriorYearUsd]     DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [ActualYtdUsd]           DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [ForecastRemainingUsd]   DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [ForecastFutureUsd]      DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [TotalActualUsd]         DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [TotalForecastUsd]       DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [TotalSavingsUsd]        DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [FiscalYear]             INT            NOT NULL DEFAULT (2026),
+        [ReportMonth]            NVARCHAR(30)   NULL,
+        [SourceFile]             NVARCHAR(300)  NULL,
+        [LastSyncDate]           DATETIME       NOT NULL DEFAULT (GETDATE()),
         CONSTRAINT [PK_CI_SavingsProject] PRIMARY KEY CLUSTERED ([ProjectID] ASC)
     );
+END
+ELSE
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_SavingsProject') AND name = 'InitialCommitmentMonth')
+        ALTER TABLE [dbo].[CI_SavingsProject] ADD [InitialCommitmentMonth] DATE NULL;
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_SavingsProject') AND name = 'InitialSavingsUsd')
+        ALTER TABLE [dbo].[CI_SavingsProject] ADD [InitialSavingsUsd] DECIMAL(18, 2) NOT NULL DEFAULT (0);
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_SavingsProject') AND name = 'InitialTotal12MUsd')
+        ALTER TABLE [dbo].[CI_SavingsProject] ADD [InitialTotal12MUsd] DECIMAL(18, 2) NOT NULL DEFAULT (0);
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_SavingsProject') AND name = 'InitialSourceFile')
+        ALTER TABLE [dbo].[CI_SavingsProject] ADD [InitialSourceFile] NVARCHAR(300) NULL;
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_SavingsProject') AND name = 'ActualMonthsCount')
+        ALTER TABLE [dbo].[CI_SavingsProject] ADD [ActualMonthsCount] INT NOT NULL DEFAULT (0);
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_SavingsProject') AND name = 'ForecastMonthsCount')
+        ALTER TABLE [dbo].[CI_SavingsProject] ADD [ForecastMonthsCount] INT NOT NULL DEFAULT (0);
 END;
 
 IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_CI_SavingsProject_Department' AND object_id = OBJECT_ID('dbo.CI_SavingsProject'))
 BEGIN
     CREATE NONCLUSTERED INDEX [IX_CI_SavingsProject_Department]
         ON [dbo].[CI_SavingsProject] ([Department] ASC, [ProjectStatus] ASC)
-        INCLUDE ([ProductLine], [SavingStatus], [TotalActualUsd], [TotalForecastUsd], [TotalSavingsUsd]);
+        INCLUDE ([ProductLine], [SavingStatus], [InitialCommitmentMonth], [InitialSavingsUsd], [TotalActualUsd], [TotalForecastUsd], [TotalSavingsUsd]);
 END;
 
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'CI_SavingsMonthly' AND schema_id = SCHEMA_ID('dbo'))
@@ -111,9 +133,15 @@ BEGIN
         [PeriodMonth]  INT            NOT NULL,
         [ValueType]    NVARCHAR(20)   NOT NULL,
         [AmountUsd]    DECIMAL(18, 2) NOT NULL DEFAULT (0),
+        [IsAutoRolled] BIT            NOT NULL DEFAULT (0),
         [LastSyncDate] DATETIME       NOT NULL DEFAULT (GETDATE()),
         CONSTRAINT [PK_CI_SavingsMonthly] PRIMARY KEY CLUSTERED ([ProjectID] ASC, [PeriodDate] ASC)
     );
+END
+ELSE
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.CI_SavingsMonthly') AND name = 'IsAutoRolled')
+        ALTER TABLE [dbo].[CI_SavingsMonthly] ADD [IsAutoRolled] BIT NOT NULL DEFAULT (0);
 END;
 
 IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_CI_SavingsMonthly_Period' AND object_id = OBJECT_ID('dbo.CI_SavingsMonthly'))
@@ -127,10 +155,9 @@ END;";
         await conn.OpenAsync(cancellationToken);
         using var cmd = new SqlCommand(ddl, conn) { CommandTimeout = 120 };
         await cmd.ExecuteNonQueryAsync(cancellationToken);
-        _logger("✅ Savings Tracker tables verified and ready in CI_LSS.");
+        _logger("✅ Savings Tracker tables & columns verified in CI_LSS.");
     }
 
-    // Recursively discovers all monthly Savings Tracker .xlsx files across subfolders (e.g. FY26\01 - January .. 12 - December)
     public static List<string> DiscoverMonthlyFiles(string rootFolder)
     {
         var results = new List<string>();
@@ -158,13 +185,8 @@ END;";
         return results;
     }
 
-    public static string? FindLatestSavingsFile(string rootFolder)
-    {
-        var files = DiscoverMonthlyFiles(rootFolder);
-        return files.FirstOrDefault();
-    }
+    public static string? FindLatestSavingsFile(string rootFolder) => DiscoverMonthlyFiles(rootFolder).FirstOrDefault();
 
-    // Attempts to locate a local OneDrive-synced SharePoint AMCI folder if no custom root exists
     public static string? AutoDetectOneDriveSavingsFolder()
     {
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -189,8 +211,7 @@ END;";
 
     public static int ComputeFilePeriodSortKey(string fullPath)
     {
-        int year = 0;
-        int month = 0;
+        int year = 0, month = 0;
 
         var yrMatch = Regex.Match(fullPath, @"\b(20\d{2})\b");
         if (yrMatch.Success && int.TryParse(yrMatch.Groups[1].Value, out int y4))
@@ -241,7 +262,6 @@ END;";
         return await SyncFileAsync(latest, cancellationToken);
     }
 
-    // Flexible SharePoint URL sync: converts SharePoint sharing URL (:x:/r/sites/...) to direct download, downloads to temp file using current Windows SSO credentials, then parses & syncs
     public async Task<SyncResult> SyncFromSharePointUrlAsync(string sharePointUrl, CancellationToken cancellationToken = default)
     {
         var result = new SyncResult { TaskName = "AMCI Savings Tracker (SharePoint)", Division = "ALL" };
@@ -271,16 +291,15 @@ END;";
             using var resp = await client.GetAsync(downloadUrl, cancellationToken);
             if (!resp.IsSuccessStatusCode)
             {
-                result.ErrorMessage = $"SharePoint returned HTTP {(int)resp.StatusCode} ({resp.ReasonPhrase}). SharePoint SSO/MFA often requires syncing the folder via OneDrive ('Add shortcut to OneDrive' / 'Sync') and pointing CISyncHub to the local synced FY26 folder.";
+                result.ErrorMessage = $"SharePoint returned HTTP {(int)resp.StatusCode} ({resp.ReasonPhrase}). Tip: Click 'Sync' once in SharePoint to map the folder via OneDrive, then select that root folder in Option 1.";
                 _logger($"⚠️ {result.ErrorMessage}");
                 return result;
             }
 
             byte[] bytes = await resp.Content.ReadAsByteArrayAsync(cancellationToken);
-            // Validate ZIP/XLSX magic header ('PK') — HTML login redirects start with '<'
             if (bytes.Length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B)
             {
-                result.ErrorMessage = "SharePoint returned an HTML sign-in page instead of the .xlsx file (MFA/SSO required). Tip: Click 'Sync' in SharePoint once to map the library to local OneDrive, then select that root folder in CISyncHub for zero-click monthly auto-sync!";
+                result.ErrorMessage = "SharePoint returned an HTML sign-in page instead of the .xlsx file (MFA/SSO required). Tip: Click 'Sync' in SharePoint once to map it to OneDrive, then use Option 1 for automatic monthly folder discovery.";
                 _logger($"⚠️ {result.ErrorMessage}");
                 return result;
             }
@@ -322,7 +341,6 @@ END;";
 
             await EnsureDestinationTableExistsAsync(cancellationToken);
 
-            // Copy to temp so syncing works even if the workbook is currently open in Excel
             string tempCopy = Path.Combine(Path.GetTempPath(), $"CISyncHub_Savings_{Guid.NewGuid():N}.xlsx");
             File.Copy(excelFilePath, tempCopy, overwrite: true);
 
@@ -337,7 +355,8 @@ END;";
             }
 
             result.RecordsExtracted = parsed.Projects.Count;
-            _logger($"Parsed {parsed.RefMappings.Count:N0} Reference Table mappings, {parsed.Projects.Count:N0} projects, and {parsed.MonthlyRows.Count:N0} monthly Actual/FCST records (FY{parsed.FiscalYear}, {parsed.ReportMonth}).");
+            int autoRolledCount = parsed.MonthlyRows.Count(m => m.IsAutoRolled);
+            _logger($"Parsed {parsed.RefMappings.Count:N0} Reference mappings, {parsed.Projects.Count:N0} projects, {parsed.MonthlyRows.Count:N0} monthly rows ({autoRolledCount:N0} auto-rolled to keep 12M forecast) [FY{parsed.FiscalYear} {parsed.ReportMonth}].");
 
             if (parsed.Projects.Count == 0)
             {
@@ -352,7 +371,7 @@ END;";
             using var tx = conn.BeginTransaction();
             try
             {
-                // 1. Upsert Reference Table mappings (Product Line -> BU -> Department/Division)
+                // 1. Upsert Reference Table mappings
                 foreach (var m in parsed.RefMappings.Values)
                 {
                     using var cmdMap = new SqlCommand(@"
@@ -368,17 +387,49 @@ END;";
                     await cmdMap.ExecuteNonQueryAsync(cancellationToken);
                 }
 
-                // 2. Replace current tracker snapshot atomically (Projects + Monthly Actual/FCST)
-                using (var cmdDelM = new SqlCommand("DELETE FROM [dbo].[CI_SavingsMonthly]", conn, tx))
-                    await cmdDelM.ExecuteNonQueryAsync(cancellationToken);
-                using (var cmdDelP = new SqlCommand("DELETE FROM [dbo].[CI_SavingsProject]", conn, tx))
-                    await cmdDelP.ExecuteNonQueryAsync(cancellationToken);
+                // 2. Stage + MERGE CI_SavingsProject so locked InitialCommitmentMonth & InitialSavingsUsd are NEVER overwritten
+                using (var cmdStage = new SqlCommand(@"
+                    CREATE TABLE #Stage_SavingsProject (
+                        [ProjectID]              NVARCHAR(50)   NOT NULL,
+                        [ProjectName]            NVARCHAR(300)  NOT NULL,
+                        [ProjectStatus]          NVARCHAR(100)  NULL,
+                        [SavingStatus]           NVARCHAR(100)  NULL,
+                        [ProjectLead]            NVARCHAR(150)  NULL,
+                        [ProductLine]            NVARCHAR(150)  NULL,
+                        [Department]             NVARCHAR(150)  NOT NULL,
+                        [BusinessUnit]           NVARCHAR(150)  NULL,
+                        [ProductivityRule]       NVARCHAR(200)  NULL,
+                        [SavingsType]            NVARCHAR(100)  NULL,
+                        [Site]                   NVARCHAR(50)   NULL,
+                        [SustainEta]             NVARCHAR(50)   NULL,
+                        [SdaisStatus]            NVARCHAR(50)   NULL,
+                        [InitialCommitmentMonth] DATE           NULL,
+                        [InitialSavingsUsd]      DECIMAL(18, 2) NOT NULL,
+                        [InitialTotal12MUsd]     DECIMAL(18, 2) NOT NULL,
+                        [InitialSourceFile]      NVARCHAR(300)  NULL,
+                        [ActualMonthsCount]      INT            NOT NULL,
+                        [ForecastMonthsCount]    INT            NOT NULL,
+                        [RunRateSavingsUsd]      DECIMAL(18, 2) NOT NULL,
+                        [PlanTotalUsd]           DECIMAL(18, 2) NOT NULL,
+                        [ActualPriorYearUsd]     DECIMAL(18, 2) NOT NULL,
+                        [ActualYtdUsd]           DECIMAL(18, 2) NOT NULL,
+                        [ForecastRemainingUsd]   DECIMAL(18, 2) NOT NULL,
+                        [ForecastFutureUsd]      DECIMAL(18, 2) NOT NULL,
+                        [TotalActualUsd]         DECIMAL(18, 2) NOT NULL,
+                        [TotalForecastUsd]       DECIMAL(18, 2) NOT NULL,
+                        [TotalSavingsUsd]        DECIMAL(18, 2) NOT NULL,
+                        [FiscalYear]             INT            NOT NULL,
+                        [ReportMonth]            NVARCHAR(30)   NULL,
+                        [SourceFile]             NVARCHAR(300)  NULL
+                    );", conn, tx))
+                {
+                    await cmdStage.ExecuteNonQueryAsync(cancellationToken);
+                }
 
-                // Bulk insert Projects
                 var dtProj = BuildProjectsDataTable(parsed.Projects);
                 using (var bulkP = new SqlBulkCopy(conn, SqlBulkCopyOptions.Default, tx))
                 {
-                    bulkP.DestinationTableName = "dbo.CI_SavingsProject";
+                    bulkP.DestinationTableName = "#Stage_SavingsProject";
                     bulkP.BatchSize = 2000;
                     bulkP.BulkCopyTimeout = 180;
                     foreach (DataColumn col in dtProj.Columns)
@@ -386,7 +437,65 @@ END;";
                     await bulkP.WriteToServerAsync(dtProj, cancellationToken);
                 }
 
-                // Bulk insert Monthly Actual/FCST
+                using (var cmdMerge = new SqlCommand(@"
+                    MERGE [dbo].[CI_SavingsProject] AS t
+                    USING #Stage_SavingsProject AS s
+                    ON t.ProjectID = s.ProjectID
+                    WHEN MATCHED THEN
+                        UPDATE SET
+                            t.ProjectName            = s.ProjectName,
+                            t.ProjectStatus          = s.ProjectStatus,
+                            t.SavingStatus           = s.SavingStatus,
+                            t.ProjectLead            = s.ProjectLead,
+                            t.ProductLine            = s.ProductLine,
+                            t.Department             = s.Department,
+                            t.BusinessUnit           = s.BusinessUnit,
+                            t.ProductivityRule       = s.ProductivityRule,
+                            t.SavingsType            = s.SavingsType,
+                            t.Site                   = s.Site,
+                            t.SustainEta             = s.SustainEta,
+                            t.SdaisStatus            = s.SdaisStatus,
+                            t.InitialCommitmentMonth = CASE WHEN t.InitialCommitmentMonth IS NOT NULL THEN t.InitialCommitmentMonth ELSE s.InitialCommitmentMonth END,
+                            t.InitialSavingsUsd      = CASE WHEN t.InitialCommitmentMonth IS NOT NULL THEN t.InitialSavingsUsd ELSE s.InitialSavingsUsd END,
+                            t.InitialTotal12MUsd     = CASE WHEN t.InitialCommitmentMonth IS NOT NULL THEN t.InitialTotal12MUsd ELSE s.InitialTotal12MUsd END,
+                            t.InitialSourceFile      = CASE WHEN t.InitialCommitmentMonth IS NOT NULL THEN t.InitialSourceFile ELSE s.InitialSourceFile END,
+                            t.ActualMonthsCount      = s.ActualMonthsCount,
+                            t.ForecastMonthsCount    = s.ForecastMonthsCount,
+                            t.RunRateSavingsUsd      = s.RunRateSavingsUsd,
+                            t.PlanTotalUsd           = s.PlanTotalUsd,
+                            t.ActualPriorYearUsd     = s.ActualPriorYearUsd,
+                            t.ActualYtdUsd           = s.ActualYtdUsd,
+                            t.ForecastRemainingUsd   = s.ForecastRemainingUsd,
+                            t.ForecastFutureUsd      = s.ForecastFutureUsd,
+                            t.TotalActualUsd         = s.TotalActualUsd,
+                            t.TotalForecastUsd       = s.TotalForecastUsd,
+                            t.TotalSavingsUsd        = s.TotalSavingsUsd,
+                            t.FiscalYear             = s.FiscalYear,
+                            t.ReportMonth            = s.ReportMonth,
+                            t.SourceFile             = s.SourceFile,
+                            t.LastSyncDate           = GETDATE()
+                    WHEN NOT MATCHED THEN
+                        INSERT (ProjectID, ProjectName, ProjectStatus, SavingStatus, ProjectLead, ProductLine, Department, BusinessUnit,
+                                ProductivityRule, SavingsType, Site, SustainEta, SdaisStatus,
+                                InitialCommitmentMonth, InitialSavingsUsd, InitialTotal12MUsd, InitialSourceFile,
+                                ActualMonthsCount, ForecastMonthsCount,
+                                RunRateSavingsUsd, PlanTotalUsd, ActualPriorYearUsd, ActualYtdUsd, ForecastRemainingUsd, ForecastFutureUsd,
+                                TotalActualUsd, TotalForecastUsd, TotalSavingsUsd, FiscalYear, ReportMonth, SourceFile, LastSyncDate)
+                        VALUES (s.ProjectID, s.ProjectName, s.ProjectStatus, s.SavingStatus, s.ProjectLead, s.ProductLine, s.Department, s.BusinessUnit,
+                                s.ProductivityRule, s.SavingsType, s.Site, s.SustainEta, s.SdaisStatus,
+                                s.InitialCommitmentMonth, s.InitialSavingsUsd, s.InitialTotal12MUsd, s.InitialSourceFile,
+                                s.ActualMonthsCount, s.ForecastMonthsCount,
+                                s.RunRateSavingsUsd, s.PlanTotalUsd, s.ActualPriorYearUsd, s.ActualYtdUsd, s.ForecastRemainingUsd, s.ForecastFutureUsd,
+                                s.TotalActualUsd, s.TotalForecastUsd, s.TotalSavingsUsd, s.FiscalYear, s.ReportMonth, s.SourceFile, GETDATE());
+                    DROP TABLE #Stage_SavingsProject;", conn, tx))
+                {
+                    await cmdMerge.ExecuteNonQueryAsync(cancellationToken);
+                }
+
+                // 3. Refresh Monthly Actual + 12M Rolling Forecast table
+                using (var cmdDelM = new SqlCommand("DELETE FROM [dbo].[CI_SavingsMonthly]", conn, tx))
+                    await cmdDelM.ExecuteNonQueryAsync(cancellationToken);
+
                 if (parsed.MonthlyRows.Count > 0)
                 {
                     var dtMon = BuildMonthlyDataTable(parsed.MonthlyRows);
@@ -411,7 +520,7 @@ END;";
 
             result.RecordsUpserted = parsed.Projects.Count;
             result.Success = true;
-            _logger($"✅ Synced {parsed.Projects.Count:N0} projects & {parsed.MonthlyRows.Count:N0} monthly records into [CI_SavingsProject] & [CI_SavingsMonthly].");
+            _logger($"✅ Merged {parsed.Projects.Count:N0} projects (Initial Savings locked) & {parsed.MonthlyRows.Count:N0} 12M rolling monthly records into CI_LSS.");
         }
         catch (Exception ex)
         {
@@ -429,7 +538,6 @@ END;";
         return result;
     }
 
-    // Pure OpenXML (.xlsx) parser — zero external NuGet packages required
     private static ParsedWorkbook ParseWorkbook(string xlsxPath, string sourceFileName)
     {
         var output = new ParsedWorkbook();
@@ -438,7 +546,6 @@ END;";
         var sharedStrings = ReadSharedStrings(zip);
         var sheetPaths = ResolveSheetPaths(zip);
 
-        // 1. Parse Reference Table (Product Line -> BU, Division/Department)
         var buToDept = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string? refSheetPath = sheetPaths.FirstOrDefault(kv => kv.Key.Equals("Reference Table", StringComparison.OrdinalIgnoreCase)).Value
             ?? sheetPaths.FirstOrDefault(kv => kv.Key.Contains("Reference", StringComparison.OrdinalIgnoreCase)).Value;
@@ -467,7 +574,6 @@ END;";
             }
         }
 
-        // 2. Parse Projects sheet
         string? projSheetPath = sheetPaths.FirstOrDefault(kv => kv.Key.Equals("Projects", StringComparison.OrdinalIgnoreCase)).Value
             ?? sheetPaths.FirstOrDefault(kv => kv.Key.Contains("Project", StringComparison.OrdinalIgnoreCase)).Value;
 
@@ -508,7 +614,6 @@ END;";
         int colPlanTotal = FindColIndex(hdr, "TOTAL", 32);
         int colActualPrior = FindColIndex(hdr, "Actualized Prior Year", 34);
 
-        // Identify all monthly columns dynamically from headerRow (Excel serial date numbers or date text)
         var monthCols = new List<(int Col, DateTime PeriodDate, string ValueType)>();
         foreach (var kv in hdr.OrderBy(x => x.Key))
         {
@@ -519,13 +624,16 @@ END;";
                 monthCols.Add((kv.Key, new DateTime(dt.Year, dt.Month, 1), valueType));
             }
         }
+        monthCols = monthCols.OrderBy(x => x.PeriodDate).ToList();
 
         if (output.FiscalYear == 0 && monthCols.Count > 0)
             output.FiscalYear = monthCols.Min(x => x.PeriodDate.Year);
         if (output.FiscalYear == 0)
             output.FiscalYear = DateTime.Today.Year;
 
+        string safeSourceFile = Truncate(sourceFileName, 300);
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var kv in rows.Where(x => x.Key > headerRow).OrderBy(x => x.Key))
         {
             var row = kv.Value;
@@ -536,46 +644,51 @@ END;";
                 pid.StartsWith("X-MAP", StringComparison.OrdinalIgnoreCase))
                 break;
 
-            if (string.IsNullOrWhiteSpace(pid) || string.IsNullOrWhiteSpace(pname))
-                continue;
-            if (!seenIds.Add(pid))
-                continue;
+            if (string.IsNullOrWhiteSpace(pid) || string.IsNullOrWhiteSpace(pname)) continue;
+            if (!seenIds.Add(pid)) continue;
 
+            string pStatus = Truncate(GetCell(row, colProjectStatus), 100);
+            string sStatus = Truncate(GetCell(row, colSavingStatus), 100);
             string pl = GetCell(row, colProductLine);
             string bu = GetCell(row, colBuRef);
             string dept = ResolveDepartment(pl, bu, output.RefMappings, buToDept);
+            decimal runRate = Math.Round(ParseDecimal(GetCell(row, colRunRate)), 2);
 
-            decimal actualYtd = 0m, fcstRem = 0m, fcstFuture = 0m, totalActual = 0m, totalFcst = 0m;
+            var rawActuals = new List<MonthlyItem>();
+            var rawFcsts = new List<MonthlyItem>();
+
             foreach (var mc in monthCols)
             {
-                decimal amt = ParseDecimal(GetCell(row, mc.Col));
+                decimal amt = Math.Round(ParseDecimal(GetCell(row, mc.Col)), 2);
                 if (amt == 0m) continue;
-                amt = Math.Round(amt, 2);
 
-                output.MonthlyRows.Add(new MonthlyItem(
-                    Truncate(pid, 50), mc.PeriodDate, mc.PeriodDate.Year, mc.PeriodDate.Month, mc.ValueType, amt));
-
-                if (mc.ValueType == "ACTUAL")
-                {
-                    totalActual += amt;
-                    if (mc.PeriodDate.Year == output.FiscalYear) actualYtd += amt;
-                }
-                else
-                {
-                    totalFcst += amt;
-                    if (mc.PeriodDate.Year == output.FiscalYear) fcstRem += amt;
-                    else if (mc.PeriodDate.Year > output.FiscalYear) fcstFuture += amt;
-                }
+                var item = new MonthlyItem(Truncate(pid, 50), mc.PeriodDate, mc.PeriodDate.Year, mc.PeriodDate.Month, mc.ValueType, amt, false);
+                if (mc.ValueType == "ACTUAL") rawActuals.Add(item);
+                else rawFcsts.Add(item);
             }
 
+            // Normalize rolling 12-month forecast window (Actual + Forecast = 12 months; shifts forward if Actual = 0)
+            var normalized = NormalizeRolling12Months(rawActuals, rawFcsts, pStatus, sStatus, runRate);
+            output.MonthlyRows.AddRange(normalized);
+
+            var firstNonZero = normalized.OrderBy(m => m.PeriodDate).FirstOrDefault();
+            DateTime? initMonth = firstNonZero?.PeriodDate;
+            decimal initUsd = firstNonZero?.AmountUsd ?? 0m;
+            decimal initTotal12M = Math.Round(normalized.Sum(m => m.AmountUsd), 2);
+
+            decimal actualYtd = normalized.Where(m => m.ValueType == "ACTUAL" && m.PeriodYear == output.FiscalYear).Sum(m => m.AmountUsd);
+            decimal fcstRem = normalized.Where(m => m.ValueType != "ACTUAL" && m.PeriodYear == output.FiscalYear).Sum(m => m.AmountUsd);
+            decimal fcstFuture = normalized.Where(m => m.ValueType != "ACTUAL" && m.PeriodYear > output.FiscalYear).Sum(m => m.AmountUsd);
+            decimal totalActual = normalized.Where(m => m.ValueType == "ACTUAL").Sum(m => m.AmountUsd);
+            decimal totalFcst = normalized.Where(m => m.ValueType != "ACTUAL").Sum(m => m.AmountUsd);
             decimal actualPrior = Math.Round(ParseDecimal(GetCell(row, colActualPrior)), 2);
 
             output.Projects.Add(new ProjectItem
             {
                 ProjectID = Truncate(pid, 50),
                 ProjectName = Truncate(pname, 300),
-                ProjectStatus = Truncate(GetCell(row, colProjectStatus), 100),
-                SavingStatus = Truncate(GetCell(row, colSavingStatus), 100),
+                ProjectStatus = pStatus,
+                SavingStatus = sStatus,
                 ProjectLead = Truncate(GetCell(row, colProjectLead), 150),
                 ProductLine = Truncate(pl, 150),
                 Department = Truncate(dept, 150),
@@ -585,7 +698,13 @@ END;";
                 Site = Truncate(GetCell(row, colSite), 50),
                 SustainEta = Truncate(GetCell(row, colSustainEta), 50),
                 SdaisStatus = Truncate(GetCell(row, colSdais), 50),
-                RunRateSavingsUsd = Math.Round(ParseDecimal(GetCell(row, colRunRate)), 2),
+                InitialCommitmentMonth = initMonth,
+                InitialSavingsUsd = initUsd,
+                InitialTotal12MUsd = initTotal12M,
+                InitialSourceFile = initMonth.HasValue ? safeSourceFile : "",
+                ActualMonthsCount = normalized.Count(m => m.ValueType == "ACTUAL"),
+                ForecastMonthsCount = normalized.Count(m => m.ValueType != "ACTUAL"),
+                RunRateSavingsUsd = runRate,
                 PlanTotalUsd = Math.Round(ParseDecimal(GetCell(row, colPlanTotal)), 2),
                 ActualPriorYearUsd = actualPrior,
                 ActualYtdUsd = Math.Round(actualYtd, 2),
@@ -596,11 +715,60 @@ END;";
                 TotalSavingsUsd = Math.Round(actualPrior + totalActual + totalFcst, 2),
                 FiscalYear = output.FiscalYear,
                 ReportMonth = Truncate(output.ReportMonth, 30),
-                SourceFile = Truncate(sourceFileName, 300)
+                SourceFile = safeSourceFile
             });
         }
 
         return output;
+    }
+
+    private static List<MonthlyItem> NormalizeRolling12Months(
+        List<MonthlyItem> rawActuals,
+        List<MonthlyItem> rawFcsts,
+        string projectStatus,
+        string savingStatus,
+        decimal runRateSavingsUsd)
+    {
+        var result = new List<MonthlyItem>(rawActuals);
+        bool isClosed = projectStatus.Contains("Cancel", StringComparison.OrdinalIgnoreCase)
+            || savingStatus.Equals("Expired", StringComparison.OrdinalIgnoreCase);
+
+        if (isClosed || rawFcsts.Count == 0)
+            return result;
+
+        int targetFcstCount = Math.Max(0, StandardRollingMonths - rawActuals.Count);
+        if (targetFcstCount == 0)
+            return result;
+
+        var orderedFcst = rawFcsts.OrderBy(f => f.PeriodDate).ToList();
+        if (orderedFcst.Count >= targetFcstCount)
+        {
+            result.AddRange(orderedFcst.Take(targetFcstCount));
+            return result;
+        }
+
+        result.AddRange(orderedFcst);
+        var lastFcst = orderedFcst[^1];
+        decimal rollRate = lastFcst.AmountUsd != 0m
+            ? lastFcst.AmountUsd
+            : (runRateSavingsUsd > 0m ? Math.Round(runRateSavingsUsd / StandardRollingMonths, 2) : 0m);
+
+        var existingDates = new HashSet<DateTime>(result.Select(x => x.PeriodDate));
+        DateTime nextDate = lastFcst.PeriodDate.AddMonths(1);
+        int needed = targetFcstCount - orderedFcst.Count;
+
+        for (int i = 0; i < needed; i++)
+        {
+            while (existingDates.Contains(nextDate))
+                nextDate = nextDate.AddMonths(1);
+
+            result.Add(new MonthlyItem(
+                lastFcst.ProjectID, nextDate, nextDate.Year, nextDate.Month, "FCST", Math.Round(rollRate, 2), true));
+            existingDates.Add(nextDate);
+            nextDate = nextDate.AddMonths(1);
+        }
+
+        return result;
     }
 
     private static List<string> ReadSharedStrings(ZipArchive zip)
@@ -613,10 +781,7 @@ END;";
         var doc = XDocument.Load(stream);
         XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         foreach (var si in doc.Descendants(ns + "si"))
-        {
-            string text = string.Concat(si.Descendants(ns + "t").Select(t => t.Value));
-            list.Add(text);
-        }
+            list.Add(string.Concat(si.Descendants(ns + "t").Select(t => t.Value)));
         return list;
     }
 
@@ -743,11 +908,7 @@ END;";
     }
 
     private static string BuildSharePointDownloadUrl(string url)
-    {
-        if (url.Contains("download=1", StringComparison.OrdinalIgnoreCase))
-            return url;
-        return url.Contains('?') ? $"{url}&download=1" : $"{url}?download=1";
-    }
+        => url.Contains("download=1", StringComparison.OrdinalIgnoreCase) ? url : (url.Contains('?') ? $"{url}&download=1" : $"{url}?download=1");
 
     private static string ExtractFileNameFromUrl(string url)
     {
@@ -757,10 +918,7 @@ END;";
             string seg = Uri.UnescapeDataString(uri.Segments.LastOrDefault() ?? "AMCI_Savings_Tracker.xlsx").Trim('/');
             return seg.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ? seg : "AMCI_Savings_Tracker.xlsx";
         }
-        catch
-        {
-            return "AMCI_Savings_Tracker.xlsx";
-        }
+        catch { return "AMCI_Savings_Tracker.xlsx"; }
     }
 
     private static bool TryParseExcelDate(string raw, out DateTime dt)
@@ -776,20 +934,14 @@ END;";
     private static int FindColIndex(Dictionary<int, string> hdr, string keyword, int fallback)
     {
         foreach (var kv in hdr)
-        {
-            if (kv.Value.Contains(keyword, StringComparison.OrdinalIgnoreCase))
-                return kv.Key;
-        }
+            if (kv.Value.Contains(keyword, StringComparison.OrdinalIgnoreCase)) return kv.Key;
         return fallback;
     }
 
     private static int FindColIndexExact(Dictionary<int, string> hdr, string keyword, int fallback)
     {
         foreach (var kv in hdr)
-        {
-            if (kv.Value.Equals(keyword, StringComparison.OrdinalIgnoreCase))
-                return kv.Key;
-        }
+            if (kv.Value.Equals(keyword, StringComparison.OrdinalIgnoreCase)) return kv.Key;
         return FindColIndex(hdr, keyword, fallback);
     }
 
@@ -833,6 +985,12 @@ END;";
         dt.Columns.Add("Site", typeof(string));
         dt.Columns.Add("SustainEta", typeof(string));
         dt.Columns.Add("SdaisStatus", typeof(string));
+        dt.Columns.Add("InitialCommitmentMonth", typeof(DateTime));
+        dt.Columns.Add("InitialSavingsUsd", typeof(decimal));
+        dt.Columns.Add("InitialTotal12MUsd", typeof(decimal));
+        dt.Columns.Add("InitialSourceFile", typeof(string));
+        dt.Columns.Add("ActualMonthsCount", typeof(int));
+        dt.Columns.Add("ForecastMonthsCount", typeof(int));
         dt.Columns.Add("RunRateSavingsUsd", typeof(decimal));
         dt.Columns.Add("PlanTotalUsd", typeof(decimal));
         dt.Columns.Add("ActualPriorYearUsd", typeof(decimal));
@@ -851,10 +1009,13 @@ END;";
             dt.Rows.Add(
                 p.ProjectID, p.ProjectName, p.ProjectStatus, p.SavingStatus, p.ProjectLead,
                 p.ProductLine, p.Department, p.BusinessUnit, p.ProductivityRule, p.SavingsType,
-                p.Site, p.SustainEta, p.SdaisStatus, p.RunRateSavingsUsd, p.PlanTotalUsd,
-                p.ActualPriorYearUsd, p.ActualYtdUsd, p.ForecastRemainingUsd, p.ForecastFutureUsd,
-                p.TotalActualUsd, p.TotalForecastUsd, p.TotalSavingsUsd, p.FiscalYear,
-                p.ReportMonth, p.SourceFile);
+                p.Site, p.SustainEta, p.SdaisStatus,
+                p.InitialCommitmentMonth.HasValue ? p.InitialCommitmentMonth.Value : DBNull.Value,
+                p.InitialSavingsUsd, p.InitialTotal12MUsd, p.InitialSourceFile,
+                p.ActualMonthsCount, p.ForecastMonthsCount,
+                p.RunRateSavingsUsd, p.PlanTotalUsd, p.ActualPriorYearUsd, p.ActualYtdUsd,
+                p.ForecastRemainingUsd, p.ForecastFutureUsd, p.TotalActualUsd, p.TotalForecastUsd,
+                p.TotalSavingsUsd, p.FiscalYear, p.ReportMonth, p.SourceFile);
         }
         return dt;
     }
@@ -868,14 +1029,15 @@ END;";
         dt.Columns.Add("PeriodMonth", typeof(int));
         dt.Columns.Add("ValueType", typeof(string));
         dt.Columns.Add("AmountUsd", typeof(decimal));
+        dt.Columns.Add("IsAutoRolled", typeof(bool));
 
         foreach (var m in items)
-            dt.Rows.Add(m.ProjectID, m.PeriodDate, m.PeriodYear, m.PeriodMonth, m.ValueType, m.AmountUsd);
+            dt.Rows.Add(m.ProjectID, m.PeriodDate, m.PeriodYear, m.PeriodMonth, m.ValueType, m.AmountUsd, m.IsAutoRolled);
         return dt;
     }
 
     private sealed record RefMapItem(string ProductLine, string BusinessUnit, string Department);
-    private sealed record MonthlyItem(string ProjectID, DateTime PeriodDate, int PeriodYear, int PeriodMonth, string ValueType, decimal AmountUsd);
+    private sealed record MonthlyItem(string ProjectID, DateTime PeriodDate, int PeriodYear, int PeriodMonth, string ValueType, decimal AmountUsd, bool IsAutoRolled);
 
     private sealed class ProjectItem
     {
@@ -892,6 +1054,12 @@ END;";
         public string Site { get; set; } = "";
         public string SustainEta { get; set; } = "";
         public string SdaisStatus { get; set; } = "";
+        public DateTime? InitialCommitmentMonth { get; set; }
+        public decimal InitialSavingsUsd { get; set; }
+        public decimal InitialTotal12MUsd { get; set; }
+        public string InitialSourceFile { get; set; } = "";
+        public int ActualMonthsCount { get; set; }
+        public int ForecastMonthsCount { get; set; }
         public decimal RunRateSavingsUsd { get; set; }
         public decimal PlanTotalUsd { get; set; }
         public decimal ActualPriorYearUsd { get; set; }

@@ -106,7 +106,10 @@ public class IndexModel : PageModel
         {
             "Project ID", "Project Name", "Department", "Product Line", "Business Unit",
             "Project Lead", "Project Status", "Saving Status", "Productivity Rule", "CI Bucket",
-            "Sustain ETA", "SDAIS", $"Actual ({yrLabel}) $", $"Forecast ({yrLabel}) $", $"Total ({yrLabel}) $",
+            "Sustain ETA", "SDAIS",
+            "Initial Commitment Month", "Initial Savings ($/mo)", "Initial 12M Total ($)",
+            "Actual Months", "Forecast Months", "Total Tracked Months",
+            $"Actual ({yrLabel}) $", $"Forecast ({yrLabel}) $", $"Total ({yrLabel}) $",
             "Run-Rate (12M) $", "Total All-Time $"
         };
 
@@ -134,16 +137,24 @@ public class IndexModel : PageModel
             wsProj.Cell(pr, 10).Value = p.SavingsType;
             wsProj.Cell(pr, 11).Value = p.SustainEta;
             wsProj.Cell(pr, 12).Value = p.SdaisStatus;
-            wsProj.Cell(pr, 13).Value = p.SelectedActualUsd;
-            wsProj.Cell(pr, 13).Style.NumberFormat.Format = "$#,##0.00";
-            wsProj.Cell(pr, 14).Value = p.SelectedForecastUsd;
+            wsProj.Cell(pr, 13).Value = p.InitialCommitmentLabel;
+            wsProj.Cell(pr, 14).Value = p.InitialSavingsUsd;
             wsProj.Cell(pr, 14).Style.NumberFormat.Format = "$#,##0.00";
-            wsProj.Cell(pr, 15).Value = p.SelectedTotalUsd;
+            wsProj.Cell(pr, 15).Value = p.InitialTotal12MUsd;
             wsProj.Cell(pr, 15).Style.NumberFormat.Format = "$#,##0.00";
-            wsProj.Cell(pr, 16).Value = p.RunRateSavingsUsd;
-            wsProj.Cell(pr, 16).Style.NumberFormat.Format = "$#,##0.00";
-            wsProj.Cell(pr, 17).Value = p.TotalSavingsUsd;
-            wsProj.Cell(pr, 17).Style.NumberFormat.Format = "$#,##0.00";
+            wsProj.Cell(pr, 16).Value = p.ActualMonthsCount;
+            wsProj.Cell(pr, 17).Value = p.ForecastMonthsCount;
+            wsProj.Cell(pr, 18).Value = p.TotalTrackedMonths;
+            wsProj.Cell(pr, 19).Value = p.SelectedActualUsd;
+            wsProj.Cell(pr, 19).Style.NumberFormat.Format = "$#,##0.00";
+            wsProj.Cell(pr, 20).Value = p.SelectedForecastUsd;
+            wsProj.Cell(pr, 20).Style.NumberFormat.Format = "$#,##0.00";
+            wsProj.Cell(pr, 21).Value = p.SelectedTotalUsd;
+            wsProj.Cell(pr, 21).Style.NumberFormat.Format = "$#,##0.00";
+            wsProj.Cell(pr, 22).Value = p.RunRateSavingsUsd;
+            wsProj.Cell(pr, 22).Style.NumberFormat.Format = "$#,##0.00";
+            wsProj.Cell(pr, 23).Value = p.TotalSavingsUsd;
+            wsProj.Cell(pr, 23).Style.NumberFormat.Format = "$#,##0.00";
             pr++;
         }
         wsProj.SheetView.FreezeRows(1);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace LssTraining.Web.Models;
 
@@ -12,7 +13,7 @@ public class SavingsTrackerFilter
     public string? SavingStatus { get; set; }
     public string? ProductivityRule { get; set; }
     public string? SearchTerm { get; set; }
-    public string ChartMode { get; set; } = "Monthly"; // Monthly | Cumulative
+    public string ChartMode { get; set; } = "Monthly";
 }
 
 public class SavingsProjectRow
@@ -30,6 +31,18 @@ public class SavingsProjectRow
     public string Site { get; set; } = string.Empty;
     public string SustainEta { get; set; } = string.Empty;
     public string SdaisStatus { get; set; } = string.Empty;
+
+    // Immutable initial commitment locked on first appearance of ProjectID
+    public DateTime? InitialCommitmentMonth { get; set; }
+    public decimal InitialSavingsUsd { get; set; }
+    public decimal InitialTotal12MUsd { get; set; }
+    public string InitialSourceFile { get; set; } = string.Empty;
+
+    // 12-month rolling tracking window counts (Actual + Forecast = 12M)
+    public int ActualMonthsCount { get; set; }
+    public int ForecastMonthsCount { get; set; }
+    public int TotalTrackedMonths => ActualMonthsCount + ForecastMonthsCount;
+
     public decimal RunRateSavingsUsd { get; set; }
     public decimal PlanTotalUsd { get; set; }
     public decimal ActualPriorYearUsd { get; set; }
@@ -43,6 +56,10 @@ public class SavingsProjectRow
     public string ReportMonth { get; set; } = string.Empty;
     public string SourceFile { get; set; } = string.Empty;
     public DateTime LastSyncDate { get; set; }
+
+    public string InitialCommitmentLabel => InitialCommitmentMonth.HasValue
+        ? InitialCommitmentMonth.Value.ToString("MMM yyyy", CultureInfo.InvariantCulture)
+        : "-";
 
     // Selected-year dynamic actual & forecast computed from CI_SavingsMonthly
     public decimal SelectedActualUsd { get; set; }
@@ -59,6 +76,7 @@ public class SavingsMonthlyPoint
     public int PeriodMonth { get; set; }
     public string ValueType { get; set; } = "ACTUAL";
     public decimal AmountUsd { get; set; }
+    public bool IsAutoRolled { get; set; }
 }
 
 public class DepartmentSavingsSummary

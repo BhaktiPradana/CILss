@@ -474,10 +474,11 @@
                             <th onclick="sortTable(5)">Project Status</th>
                             <th onclick="sortTable(6)">Saving Status</th>
                             <th onclick="sortTable(7)">Productivity Rule</th>
-                            <th class="text-end" onclick="sortTable(8, true)">Actual ($)</th>
-                            <th class="text-end" onclick="sortTable(9, true)">FCST ($)</th>
-                            <th class="text-end" onclick="sortTable(10, true)">Total ($)</th>
-                            <th class="text-center pe-3">Track</th>
+                            <th class="text-end" onclick="sortTable(8, true)" title="Initial Savings ($) & Commitment Month terkunci sejak pertama kali masuk">Initial Commitment</th>
+                            <th class="text-end" onclick="sortTable(9, true)">Actual ($)</th>
+                            <th class="text-end" onclick="sortTable(10, true)">FCST ($)</th>
+                            <th class="text-end" onclick="sortTable(11, true)">Total ($)</th>
+                            <th class="text-center pe-3">12M Track</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -514,13 +515,24 @@
                                 <td class="small text-muted" style="max-width: 190px;">
                                     <div class="text-truncate" title="@p.ProductivityRule">@p.ProductivityRule</div>
                                 </td>
+                                <td class="text-end st-num" data-val="@p.InitialSavingsUsd">
+                                    @if (p.InitialCommitmentMonth.HasValue)
+                                    {
+                                        <div class="fw-bold text-dark">$@p.InitialSavingsUsd.ToString("N0")<span class="text-muted fw-normal" style="font-size:0.7rem;">/mo</span></div>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.68rem;">📌 @p.InitialCommitmentLabel</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
                                 <td class="text-end st-num text-success fw-semibold" data-val="@p.SelectedActualUsd">$@p.SelectedActualUsd.ToString("N0")</td>
                                 <td class="text-end st-num text-primary fw-semibold" data-val="@p.SelectedForecastUsd">$@p.SelectedForecastUsd.ToString("N0")</td>
                                 <td class="text-end st-num fw-bold text-dark" data-val="@p.SelectedTotalUsd">$@p.SelectedTotalUsd.ToString("N0")</td>
                                 <td class="text-center pe-3">
                                     <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
                                             onclick="event.stopPropagation(); openProjectModal('@p.ProjectID.Replace("'", "\\'")')">
-                                        📈 Monthly
+                                        📈 @(p.TotalTrackedMonths > 0 ? $"{p.ActualMonthsCount}A+{p.ForecastMonthsCount}F" : "Monthly")
                                     </button>
                                 </td>
                             </tr>
@@ -554,22 +566,37 @@
                     <div class="col-md-3"><span class="text-muted">Run-Rate (12M):</span> <strong id="mdRunRate" class="font-monospace">-</strong></div>
                 </div>
 
+                <div class="p-3 rounded-3 bg-warning-subtle border border-warning-subtle mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <div class="small fw-bold text-warning-emphasis">📌 Locked Initial Savings Commitment (Immutable Baseline)</div>
+                        <div class="small text-dark">
+                            Start Month: <strong id="mdInitMonth">-</strong> ·
+                            Initial Rate: <strong id="mdInitUsd" class="font-monospace">$0</strong>/mo ·
+                            Initial 12M Total: <strong id="mdInit12M" class="font-monospace">$0</strong>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-dark" id="mdWindowBadge">0A + 0F = 0M</span>
+                        <div class="text-muted" style="font-size: 0.7rem;" id="mdInitSource">-</div>
+                    </div>
+                </div>
+
                 <div class="row g-2 mb-3">
                     <div class="col-4">
                         <div class="p-2 px-3 rounded-3 bg-success-subtle border border-success-subtle">
-                            <div class="small text-success fw-bold">Actual (@yrLabel)</div>
+                            <div class="small text-success fw-bold">Total Actual (All)</div>
                             <div class="fs-5 fw-bold font-monospace text-success" id="mdActual">$0</div>
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="p-2 px-3 rounded-3 bg-primary-subtle border border-primary-subtle">
-                            <div class="small text-primary fw-bold">Forecast (@yrLabel)</div>
+                            <div class="small text-primary fw-bold">Total Forecast (12M Roll)</div>
                             <div class="fs-5 fw-bold font-monospace text-primary" id="mdFcst">$0</div>
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="p-2 px-3 rounded-3 bg-light border">
-                            <div class="small text-muted fw-bold">Total (@yrLabel)</div>
+                            <div class="small text-muted fw-bold">Total Actual + FCST</div>
                             <div class="fs-5 fw-bold font-monospace text-dark" id="mdTotal">$0</div>
                         </div>
                     </div>
@@ -864,6 +891,13 @@
             document.getElementById('mdRule').textContent = item.productivityRule || '-';
             document.getElementById('mdSdais').textContent = item.sdaisStatus || '-';
             document.getElementById('mdRunRate').textContent = fmtUsd(item.runRateUsd);
+            document.getElementById('mdInitMonth').textContent = item.initialCommitmentMonth || '-';
+            document.getElementById('mdInitUsd').textContent = fmtUsd(item.initialSavingsUsd);
+            document.getElementById('mdInit12M').textContent = fmtUsd(item.initialTotal12MUsd);
+            document.getElementById('mdInitSource').textContent = item.initialSourceFile ? `First locked: ${item.initialSourceFile}` : '';
+            const actM = Number(item.actualMonthsCount || 0);
+            const fcstM = Number(item.forecastMonthsCount || 0);
+            document.getElementById('mdWindowBadge').textContent = `${actM} Actual + ${fcstM} FCST = ${actM + fcstM} Months`;
             document.getElementById('mdActual').textContent = fmtUsd(item.actualUsd);
             document.getElementById('mdFcst').textContent = fmtUsd(item.forecastUsd);
             document.getElementById('mdTotal').textContent = fmtUsd((item.actualUsd || 0) + (item.forecastUsd || 0));
@@ -871,16 +905,21 @@
             const tbody = document.getElementById('mdMonthlyBody');
             const months = item.months || [];
             if (months.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada angka savings bulanan pada periode tahun terpilih.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada angka savings bulanan untuk project ini.</td></tr>';
             } else {
-                tbody.innerHTML = months.map(m => `
+                tbody.innerHTML = months.map(m => {
+                    const badge = m.type === 'ACTUAL'
+                        ? '<span class="badge bg-success">ACTUAL</span>'
+                        : (m.rolled
+                            ? '<span class="badge bg-info text-dark">FCST · Auto-Rolled 12M</span>'
+                            : '<span class="badge bg-primary">FCST</span>');
+                    return `
                     <tr>
                         <td class="fw-semibold">${m.label}</td>
-                        <td class="text-center">
-                            <span class="badge ${m.type === 'ACTUAL' ? 'bg-success' : 'bg-primary'}">${m.type}</span>
-                        </td>
+                        <td class="text-center">${badge}</td>
                         <td class="text-end font-monospace fw-bold ${m.amount < 0 ? 'text-danger' : 'text-dark'}">${fmtUsd(m.amount)}</td>
-                    </tr>`).join('');
+                    </tr>`;
+                }).join('');
             }
 
             const ctx = document.getElementById('projectMonthlyChart');
