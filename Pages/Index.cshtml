@@ -1,78 +1,1047 @@
 @page
 @model IndexModel
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Command Center";
+    var ov = Model.Overview;
+    var m = Model.Metrics;
+    string userName = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(User.Identity.Name)
+        ? User.Identity.Name
+        : "Operations Team";
 }
 
-<div class="dashboard-shell">
-    <div class="public-hero mb-4">
-        <div class="hero-header-content">
-            <div class="hero-logo-box">
-                <img src="~/images/Company_Logo.png" alt="Company Logo" class="hero-company-logo" asp-append-version="true" />
+<style>
+    .hub-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    /* Animated Mesh Hero */
+    .hub-hero {
+        position: relative;
+        border-radius: 24px;
+        padding: 2rem 2.25rem 1.65rem;
+        color: #ffffff;
+        background: linear-gradient(128deg, #0b1120 0%, #172554 46%, #0f766e 100%);
+        background-size: 180% 180%;
+        animation: hubGradientFlow 14s ease infinite;
+        box-shadow: 0 24px 48px -18px rgba(15, 23, 42, 0.45);
+        overflow: hidden;
+    }
+
+    @@keyframes hubGradientFlow {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+
+    .hub-hero::before {
+        content: "";
+        position: absolute;
+        inset: -30% -10% auto auto;
+        width: 440px;
+        height: 440px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 68%);
+        pointer-events: none;
+    }
+
+    .hub-hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+        background-size: 22px 22px;
+        opacity: 0.28;
+        pointer-events: none;
+    }
+
+    .hub-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+
+    .hub-logo-chip {
+        background: rgba(255, 255, 255, 0.96);
+        padding: 0.65rem 1.05rem;
+        border-radius: 14px;
+        box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.35);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .hub-logo-chip img {
+        height: 42px;
+        width: auto;
+        max-width: 150px;
+        object-fit: contain;
+    }
+
+    .hub-live-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.3rem 0.85rem;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(52, 211, 153, 0.38);
+        color: #a7f3d0;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        backdrop-filter: blur(8px);
+    }
+
+    .hub-live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #34d399;
+        box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.8);
+        animation: hubPulse 2s infinite;
+    }
+
+    @@keyframes hubPulse {
+        0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.75); }
+        70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+
+    .hub-clock-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.85rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.11);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #e2e8f0;
+        font-size: 0.75rem;
+        font-family: var(--font-mono);
+        backdrop-filter: blur(8px);
+    }
+
+    .hub-quick-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.52rem 1rem;
+        border-radius: 12px;
+        font-size: 0.83rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .hub-quick-cta-primary {
+        background: #ffffff;
+        color: #0f172a;
+        box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.35);
+    }
+
+    .hub-quick-cta-primary:hover {
+        background: #f0fdf4;
+        color: #047857;
+        transform: translateY(-2px);
+    }
+
+    .hub-quick-cta-glass {
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(8px);
+    }
+
+    .hub-quick-cta-glass:hover {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+        transform: translateY(-2px);
+    }
+
+    .hub-pulse-bar {
+        margin-top: 1.45rem;
+        padding-top: 1.05rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem 1.4rem;
+        align-items: center;
+        font-size: 0.8rem;
+        color: #cbd5e1;
+    }
+
+    .hub-pulse-item strong {
+        color: #ffffff;
+        font-family: var(--font-mono);
+    }
+
+    /* Interactive Spotlight Cards */
+    .hub-kpi-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 100%;
+        min-width: 0;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 1.2rem 1.25rem;
+        text-decoration: none;
+        color: var(--color-ink);
+        box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .hub-kpi-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), var(--spot, rgba(37, 99, 235, 0.08)), transparent 65%);
+        opacity: 0;
+        transition: opacity 0.25s ease;
+        pointer-events: none;
+    }
+
+    .hub-kpi-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 18px 34px -12px rgba(15, 23, 42, 0.13);
+        border-color: var(--accent, #3b82f6);
+        color: var(--color-ink);
+    }
+
+    .hub-kpi-card:hover::before {
+        opacity: 1;
+    }
+
+    .hub-kpi-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        background: var(--icon-bg, #eff6ff);
+        color: var(--accent, #2563eb);
+        flex-shrink: 0;
+    }
+
+    .hub-kpi-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+
+    .hub-kpi-val {
+        font-size: 1.6rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        margin: 0.45rem 0 0.25rem;
+        font-variant-numeric: tabular-nums;
+        color: #0f172a;
+    }
+
+    .hub-kpi-foot {
+        font-size: 0.77rem;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        padding-top: 0.6rem;
+        margin-top: 0.5rem;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    /* Bento Analytics & Module Cards */
+    .hub-bento {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.07);
+        overflow: hidden;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .hub-bento-header {
+        padding: 1.15rem 1.4rem;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .hub-tab-pills {
+        display: inline-flex;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 12px;
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .hub-tab-btn {
+        border: none;
+        background: transparent;
+        color: #475569;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0.4rem 0.85rem;
+        border-radius: 9px;
+        transition: all 0.18s ease;
+    }
+
+    .hub-tab-btn:hover {
+        color: #0f172a;
+    }
+
+    .hub-tab-btn.active {
+        background: #ffffff;
+        color: #1e40af;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .hub-chart-stage {
+        position: relative;
+        height: 305px;
+        width: 100%;
+    }
+
+    /* Module Ecosystem Cards */
+    .hub-mod-card {
+        position: relative;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        padding: 1.35rem 1.45rem;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.06);
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+        overflow: hidden;
+    }
+
+    .hub-mod-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 36px -14px rgba(15, 23, 42, 0.13);
+        border-color: #cbd5e1;
+    }
+
+    .hub-mod-badge {
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.28rem 0.65rem;
+        border-radius: 999px;
+    }
+
+    .hub-chip-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.36rem 0.78rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        background: #f8fafc;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+        text-decoration: none;
+        transition: all 0.16s ease;
+    }
+
+    .hub-chip-link:hover {
+        background: #eff6ff;
+        color: #1d4ed8;
+        border-color: #93c5fd;
+        transform: translateY(-1px);
+    }
+
+    /* Belt Pill Cards inside Academy Strip */
+    .hub-belt-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 100%;
+        padding: 1rem 1.1rem;
+        border-radius: 15px;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        text-decoration: none;
+        color: var(--color-ink);
+        transition: all 0.18s ease;
+    }
+
+    .hub-belt-card:hover {
+        background: #ffffff;
+        border-color: #93c5fd;
+        box-shadow: 0 10px 22px -10px rgba(37, 99, 235, 0.22);
+        transform: translateY(-3px);
+        color: var(--color-ink);
+    }
+
+    .hub-belt-dot {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        color: #fff;
+        font-size: 0.88rem;
+    }
+
+    .belt-blue { background: linear-gradient(135deg, #2563eb, #3b82f6); }
+    .belt-amber { background: linear-gradient(135deg, #d97706, #f59e0b); }
+    .belt-teal { background: linear-gradient(135deg, #059669, #10b981); }
+    .belt-navy { background: linear-gradient(135deg, #0f172a, #1e3a8a); }
+
+    /* Staggered Entrance */
+    .hub-reveal {
+        animation: hubFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .hub-d1 { animation-delay: 0.05s; }
+    .hub-d2 { animation-delay: 0.12s; }
+    .hub-d3 { animation-delay: 0.18s; }
+    .hub-d4 { animation-delay: 0.24s; }
+
+    @@keyframes hubFadeUp {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+
+<div class="hub-shell">
+    <!-- Dynamic Command Center Hero -->
+    <section class="hub-hero hub-reveal">
+        <div class="hub-hero-inner">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <div class="hub-logo-chip">
+                        <img src="~/images/Company_Logo.png" alt="Excelitas Logo" asp-append-version="true" />
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                            <span class="hub-live-pill">
+                                <span class="hub-live-dot"></span>
+                                LIVE ENTERPRISE COMMAND CENTER
+                            </span>
+                            <span class="hub-clock-pill" id="hubLiveClock">@DateTime.Now.ToString("dd MMM yyyy · HH:mm") WIB</span>
+                        </div>
+                        <h1 class="h2 fw-extrabold text-white mb-1" style="letter-spacing: -0.025em;">
+                            <span id="hubGreeting">Operational Excellence Hub</span>, @userName
+                        </h1>
+                        <p class="mb-0 text-white-50 small">
+                            Unified real-time intelligence connecting AMCI Savings, Shopfloor Live WIP, Capacity Planning, Plant Energy &amp; Lean Six Sigma.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a asp-page="/SavingsTracker/Index" class="hub-quick-cta hub-quick-cta-primary">
+                        <span>💰</span> Savings Tracker
+                    </a>
+                    <a asp-page="/Shopfloor/Index" class="hub-quick-cta hub-quick-cta-glass">
+                        <span>🏭</span> Live Shopfloor
+                    </a>
+                    <a asp-page="/CapacitySimulator/Live" class="hub-quick-cta hub-quick-cta-glass">
+                        <span>⚙️</span> Live Capacity
+                    </a>
+                </div>
             </div>
-            <div>
-                <p class="eyebrow mb-2">CILeanSixSigma · @DateTime.UtcNow.ToString("dd MMMM yyyy")</p>
-                <h1 class="page-title">Continuous Improvement Pathways</h1>
-                <p class="page-subtitle">Lean Six Sigma certification paths and participant milestones.</p>
+
+            <div class="hub-pulse-bar">
+                <span class="hub-pulse-item">💰 FY@(ov.SavingsFiscalYear) Report: <strong>@ov.SavingsReportMonth</strong> (@ov.SavingsTotalProjects projects)</span>
+                <span class="text-white-50">•</span>
+                <span class="hub-pulse-item">🏭 Active WIP: <strong>@ov.LiveWipTotalLots.ToString("N0") lots</strong> (@ov.LiveWipTotalQty.ToString("N0") pcs)</span>
+                <span class="text-white-50">•</span>
+                <span class="hub-pulse-item">👥 Active Workforce: <strong>@ov.ActiveEmployeesCount.ToString("N0")</strong></span>
+                <span class="text-white-50">•</span>
+                <span class="hub-pulse-item">⚡ Monitored Panels: <strong>@ov.MonitoredDbsCount DBs</strong> (@ov.MappedMachinesCount machines)</span>
+                <span class="text-white-50">•</span>
+                <span class="hub-pulse-item">🎓 LSS Completion: <strong>@m.OverallCompletionRate%</strong></span>
             </div>
         </div>
-        <div class="hero-road-icon" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" fill="currentColor" viewBox="0 0 16 16">
-                <path fill-rule="evenodd" d="M14 2.5a.5.5 0 0 0-.5-.5h-6a.5.5 0 0 0 0 1h4.793L2.146 13.146a.5.5 0 0 0 .708.708L13 3.707V8.5a.5.5 0 0 0 1 0v-6z"/>
-            </svg>
-        </div>
-    </div>
+    </section>
 
     @if (Model.HasDatabaseError)
     {
-        <div class="alert alert-warning mb-4">
-            <strong>Preview mode.</strong> Database is not connected; showing preview metrics.
+        <div class="alert alert-warning rounded-4 shadow-sm mb-0">
+            <strong>Preview Mode:</strong> Database connection unavailable; displaying sample operational metrics.
         </div>
     }
 
-    <section class="metric-grid public-metrics mb-5">
-        <a class="metric-card metric-card-link total-card" asp-page="/Participants/Index" title="Click to view participants directory and management">
-            <span class="metric-label">TOTAL PARTICIPANTS</span>
-            <strong>@Model.Metrics.TotalParticipants</strong>
-            <span class="metric-note positive">Participants & management <span aria-hidden="true">→</span></span>
-        </a>
-        <a class="metric-card metric-card-link active-card" asp-page="/Training/Enrollments" title="Click to view participant progress and training status">
-            <span class="metric-label">ACTIVE TRAININGS</span>
-            <strong>@Model.Metrics.ActiveEnrollments</strong>
-            <span class="metric-note positive">Participant progress & status <span aria-hidden="true">→</span></span>
-        </a>
-        <a class="metric-card metric-card-link pathway-metric" asp-page="/Participants/Roadmap" title="Click to view participant roadmap and review gates">
-            <span class="metric-label">TRAINING PATHWAYS</span>
-            <strong>@Model.Programs.Count</strong>
-            <span class="metric-note positive">Roadmap & review status <span aria-hidden="true">→</span></span>
-        </a>
-    </section>
-
-    <div class="section-heading">
-        <div>
-            <p class="eyebrow mb-1">TRAINING PATHWAYS</p>
-            <h2>Certification Programs</h2>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <a class="btn btn-outline-primary" asp-page="/Participants/Roadmap">View Roadmap & Review Status <span>→</span></a>
-        </div>
-    </div>
-
-    <section class="pathway-grid">
-        @foreach (var program in Model.Programs)
-        {
-            <a class="pathway-card @program.AccentClass" asp-page="/Training/Details" asp-route-id="@program.Id">
-                <div class="pathway-top">
-                    <span class="pathway-icon">@program.ShortName[..1]</span>
-                    <span class="status-dot" title="Active program"></span>
+    <!-- 5 Unified System Pillar KPI Cards -->
+    <section class="row g-3 hub-reveal hub-d1">
+        <div class="col-12 col-sm-6 col-lg-4 col-xl">
+            <a asp-page="/SavingsTracker/Index" class="hub-kpi-card" style="--accent:#059669; --icon-bg:#ecfdf5; --spot:rgba(5,150,105,0.09);">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="hub-kpi-label">AMCI Savings (12M)</span>
+                        <span class="hub-kpi-icon">💰</span>
+                    </div>
+                    <div class="hub-kpi-val text-success" data-countup="@Math.Round(ov.SavingsCombinedUsd, 0)" data-prefix="$">
+                        $@ov.SavingsCombinedUsd.ToString("N0")
+                    </div>
+                    <div class="small text-muted">
+                        Act: <strong class="text-dark font-monospace">$@ov.SavingsActualUsd.ToString("N0")</strong> ·
+                        Fcst: <strong class="text-primary font-monospace">$@ov.SavingsForecastUsd.ToString("N0")</strong>
+                    </div>
                 </div>
-                <h3>@program.Name</h3>
-                <p>@program.Description</p>
-                <div class="pathway-footer">
-                    <span><strong>@program.ParticipantCount</strong> enrolled</span>
-                    <span class="text-primary fw-bold small">View Curriculum Details →</span>
+                <div class="hub-kpi-foot">
+                    <span><strong class="text-success">@ov.SavingsRealizationPct%</strong> actualized</span>
+                    <span class="fw-bold text-success">Explore →</span>
                 </div>
             </a>
-        }
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-4 col-xl">
+            <a asp-page="/Shopfloor/Index" class="hub-kpi-card" style="--accent:#0d9488; --icon-bg:#f0fdfa; --spot:rgba(13,148,136,0.09);">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="hub-kpi-label">Shopfloor Live WIP</span>
+                        <span class="hub-kpi-icon">🏭</span>
+                    </div>
+                    <div class="hub-kpi-val" data-countup="@Math.Round(ov.LiveWipTotalQty, 0)" data-suffix=" pcs">
+                        @ov.LiveWipTotalQty.ToString("N0") <span class="fs-6 fw-semibold text-muted">pcs</span>
+                    </div>
+                    <div class="small text-muted">
+                        <strong class="text-dark">@ov.LiveWipTotalLots.ToString("N0")</strong> active lots ·
+                        HOLD: <strong class="text-danger">@ov.LiveWipHoldQty.ToString("N0")</strong>
+                    </div>
+                </div>
+                <div class="hub-kpi-foot">
+                    @if (ov.LiveWipOverMaxAlerts > 0)
+                    {
+                        <span class="text-danger fw-bold">🚨 @ov.LiveWipOverMaxAlerts WIP &gt; Max (7d)</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">TRIN / TROT / HOLD live</span>
+                    }
+                    <span class="fw-bold" style="color:#0d9488;">Map →</span>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-4 col-xl">
+            <a asp-page="/CapacitySimulator/Live" class="hub-kpi-card" style="--accent:#2563eb; --icon-bg:#eff6ff; --spot:rgba(37,99,235,0.09);">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="hub-kpi-label">Capacity &amp; Demand</span>
+                        <span class="hub-kpi-icon">⚙️</span>
+                    </div>
+                    <div class="hub-kpi-val" data-countup="@ov.CapacityDevicesCount" data-suffix=" SKUs">
+                        @ov.CapacityDevicesCount.ToString("N0") <span class="fs-6 fw-semibold text-muted">SKUs</span>
+                    </div>
+                    <div class="small text-muted">
+                        <strong class="text-dark">@ov.CapacityRoutingStepsCount.ToString("N0")</strong> SQ01 steps ·
+                        <strong class="text-primary">@ov.WeeklyDemandDevicesCount</strong> ZV28 active
+                    </div>
+                </div>
+                <div class="hub-kpi-foot">
+                    <span><strong>@ov.TotalMachinesCount.ToString("N0")</strong> machines</span>
+                    <span class="fw-bold text-primary">Simulate →</span>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-6 col-xl">
+            <a asp-page="/Electricity/Index" class="hub-kpi-card" style="--accent:#d97706; --icon-bg:#fffbeb; --spot:rgba(217,119,6,0.09);">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="hub-kpi-label">Plant Energy Avg</span>
+                        <span class="hub-kpi-icon">⚡</span>
+                    </div>
+                    <div class="hub-kpi-val" data-countup="@Math.Round(ov.AvgDailyKwhRecent, 0)" data-suffix=" kWh/d">
+                        @ov.AvgDailyKwhRecent.ToString("N0") <span class="fs-6 fw-semibold text-muted">kWh/d</span>
+                    </div>
+                    <div class="small text-muted">
+                        Baseline 1H26: <strong class="text-dark">@(ov.BaselineJanJun2026Kwh > 0 ? $"{ov.BaselineJanJun2026Kwh:N0}" : "N/A")</strong> ·
+                        Saved: <strong class="text-success">@ov.EnergySavedKwhPerDay.ToString("N1")/d</strong>
+                    </div>
+                </div>
+                <div class="hub-kpi-foot">
+                    <span><strong>@ov.MonitoredDbsCount</strong> DB panels</span>
+                    <span class="fw-bold" style="color:#d97706;">Monitor →</span>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-12 col-lg-6 col-xl">
+            <a asp-page="/Participants/Roadmap" class="hub-kpi-card" style="--accent:#7c3aed; --icon-bg:#f5f3ff; --spot:rgba(124,58,237,0.09);">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="hub-kpi-label">LSS &amp; DMAIC Academy</span>
+                        <span class="hub-kpi-icon">🎓</span>
+                    </div>
+                    <div class="hub-kpi-val" data-countup="@m.TotalParticipants" data-suffix=" belts">
+                        @m.TotalParticipants <span class="fs-6 fw-semibold text-muted">belts</span>
+                    </div>
+                    <div class="small text-muted">
+                        <strong class="text-success">@m.CompletedEnrollments</strong> certified/done ·
+                        <strong class="text-primary">@m.ActiveEnrollments</strong> in training
+                    </div>
+                </div>
+                <div class="hub-kpi-foot">
+                    <span><strong>@m.OverallCompletionRate%</strong> completion</span>
+                    <span class="fw-bold" style="color:#7c3aed;">Roadmap →</span>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- Interactive Multi-System Analytics Spotlight + Live Division Pulse -->
+    <section class="row g-3 hub-reveal hub-d2">
+        <div class="col-12 col-lg-8">
+            <div class="hub-bento">
+                <div class="hub-bento-header">
+                    <div>
+                        <span class="eyebrow">INTERACTIVE ANALYTICS SPOTLIGHT</span>
+                        <h5 class="fw-bold mb-0 text-dark" id="spotlightTitle">AMCI Monthly Savings Trajectory (Actual vs 12M Rolling FCST)</h5>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div class="hub-tab-pills" role="tablist">
+                            <button type="button" class="hub-tab-btn active" data-tab="savings" onclick="switchSpotlight('savings')">💰 Savings</button>
+                            <button type="button" class="hub-tab-btn" data-tab="wip" onclick="switchSpotlight('wip')">🏭 Live WIP</button>
+                            <button type="button" class="hub-tab-btn" data-tab="energy" onclick="switchSpotlight('energy')">⚡ Energy</button>
+                        </div>
+                        <a id="spotlightDeepLink" href="~/SavingsTracker" class="btn btn-outline-primary btn-sm">Full View →</a>
+                    </div>
+                </div>
+                <div class="p-3 p-md-4 flex-grow-1 d-flex flex-column justify-content-center">
+                    <div class="hub-chart-stage">
+                        <canvas id="hubSpotlightCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="hub-bento">
+                <div class="hub-bento-header">
+                    <div>
+                        <span class="eyebrow">DIVISION PERFORMANCE</span>
+                        <h5 class="fw-bold mb-0 text-dark">Savings &amp; Shopfloor Pulse</h5>
+                    </div>
+                    <a asp-page="/SavingsTracker/Index" class="small fw-bold text-primary text-decoration-none">Details →</a>
+                </div>
+                <div class="p-3 p-md-4 d-flex flex-column justify-content-between flex-grow-1 gap-3">
+                    <div class="d-flex flex-column gap-3">
+                        @if (ov.SavingsByDivision.Count > 0)
+                        {
+                            decimal maxDivTotal = Math.Max(1m, ov.SavingsByDivision.Max(x => Math.Max(0m, x.ActualUsd + x.ForecastUsd)));
+                            @foreach (var div in ov.SavingsByDivision.Take(4))
+                            {
+                                decimal total = div.ActualUsd + div.ForecastUsd;
+                                decimal pct = Math.Clamp(Math.Round((Math.Max(0m, total) / maxDivTotal) * 100m, 1), 4m, 100m);
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-baseline small mb-1 gap-2">
+                                        <span class="fw-bold text-dark text-truncate" title="@div.Division">@div.Division</span>
+                                        <span class="font-monospace fw-bold @(total < 0 ? "text-danger" : "text-dark")">$@total.ToString("N0")</span>
+                                    </div>
+                                    <div class="progress" style="height: 7px;">
+                                        <div class="progress-bar" style="width: @pct%;"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 0.72rem;">
+                                        <span>@div.Projects projects</span>
+                                        <span>Act $@div.ActualUsd.ToString("N0") · Fcst $@div.ForecastUsd.ToString("N0")</span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="text-muted small py-3 text-center">No AMCI savings data synced yet.</div>
+                        }
+                    </div>
+
+                    <div class="p-3 rounded-4 bg-light border">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold text-uppercase text-muted" style="font-size: 0.7rem; letter-spacing:0.06em;">Live Shopfloor Queue Mix</span>
+                            @if (ov.LiveWipLastSync.HasValue)
+                            {
+                                <span class="badge bg-white text-muted border" style="font-size: 0.68rem;">Sync @ov.LiveWipLastSync.Value.ToString("dd MMM HH:mm")</span>
+                            }
+                        </div>
+                        <div class="row g-2 text-center">
+                            <div class="col-4">
+                                <div class="p-2 rounded-3 bg-white border">
+                                    <div class="text-success fw-extrabold font-monospace small">@ov.LiveWipTrinQty.ToString("N0")</div>
+                                    <div class="text-muted" style="font-size: 0.68rem;">TRIN (Run)</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="p-2 rounded-3 bg-white border">
+                                    <div class="text-warning-emphasis fw-extrabold font-monospace small">@ov.LiveWipTrotQty.ToString("N0")</div>
+                                    <div class="text-muted" style="font-size: 0.68rem;">TROT (Rack)</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="p-2 rounded-3 bg-white border">
+                                    <div class="text-danger fw-extrabold font-monospace small">@ov.LiveWipHoldQty.ToString("N0")</div>
+                                    <div class="text-muted" style="font-size: 0.68rem;">HOLD</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Integrated Platform Modules Bento Grid -->
+    <section class="row g-3 hub-reveal hub-d3">
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="hub-mod-card">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="hub-mod-badge bg-success-subtle text-success border border-success-subtle">💰 Financial CI</span>
+                        <span class="font-monospace small fw-bold text-success">@ov.SavingsTotalProjects Proj</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">AMCI Savings Tracker</h5>
+                    <p class="text-muted small mb-3">
+                        Department trend analytics, locked Initial Savings baselines, and automated 12-month rolling Actual + Forecast tracking.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                    <a asp-page="/SavingsTracker/Index" class="hub-chip-link">📈 Trend Dashboard →</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="hub-mod-card">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="hub-mod-badge bg-primary-subtle text-primary border border-primary-subtle">⚙️ IE &amp; Planning</span>
+                        <span class="font-monospace small fw-bold text-primary">@ov.ActiveEmployeesCount Emps</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">Capacity Planning Suite</h5>
+                    <p class="text-muted small mb-3">
+                        Simulate family &amp; multi-device weekly Load Charts, drill into process bottlenecks, and monitor live machine/labor capacity.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                    <a asp-page="/CapacitySimulator/Live" class="hub-chip-link">⚡ Live</a>
+                    <a asp-page="/CapacitySimulator/Device" class="hub-chip-link">📊 Device Load</a>
+                    <a asp-page="/CapacitySimulator/Index" class="hub-chip-link">🧮 Simulator</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="hub-mod-card">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="hub-mod-badge bg-info-subtle text-info-emphasis border border-info-subtle">🏭 MES Live</span>
+                        <span class="font-monospace small fw-bold text-info-emphasis">@ov.LiveWipTotalLots Lots</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">Shopfloor WIP Control</h5>
+                    <p class="text-muted small mb-3">
+                        Interactive 3D/2D labyrinth floorplan per device, live <code>TRIN/TROT/HOLD</code> lot tracking, <code>WIP &gt; Max</code> alerts &amp; stale PO watch.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                    <a asp-page="/Shopfloor/Index" class="hub-chip-link">🗺️ Open Shopfloor WIP →</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="hub-mod-card">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="hub-mod-badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">⚡ Sustainability</span>
+                        <span class="font-monospace small fw-bold text-warning-emphasis">@ov.EnergyImprovementCount Projects</span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">Electricity &amp; kWh/pcs</h5>
+                    <p class="text-muted small mb-3">
+                        Building 207/209/238 smart meter telemetry, ML.NET Volt-Help anomaly alerts, machine <code>kWh/pcs</code> efficiency &amp; DB mapping.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                    <a asp-page="/Electricity/Index" class="hub-chip-link">⚡ kWh</a>
+                    <a asp-page="/Electricity/KwhPerPcs" class="hub-chip-link">🔋 kWh/pcs</a>
+                    <a asp-page="/Electricity/DbMapping" class="hub-chip-link">🔌 DB Map</a>
+                    <a asp-page="/Electricity/Improvements" class="hub-chip-link">🌱 Kaizen</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Lean Six Sigma & DMAIC Academy Strip (Harmonized Belt Pathways) -->
+    <section class="hub-bento hub-reveal hub-d4">
+        <div class="hub-bento-header">
+            <div>
+                <span class="eyebrow">CONTINUOUS IMPROVEMENT ACADEMY</span>
+                <h5 class="fw-bold mb-0 text-dark">Lean Six Sigma Belt Pathways &amp; DMAIC Governance</h5>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-page="/Participants/Index" class="hub-chip-link">👥 Participants (@m.TotalParticipants)</a>
+                <a asp-page="/Participants/Roadmap" class="hub-chip-link">🛣️ DMAIC Roadmap</a>
+                <a asp-page="/Training/Index" class="hub-chip-link">📚 Curriculum</a>
+                <a asp-page="/Training/Enrollments" class="hub-chip-link">📈 Progress (@m.ActiveEnrollments Active)</a>
+            </div>
+        </div>
+        <div class="p-3 p-md-4">
+            <div class="row g-3">
+                @foreach (var program in Model.Programs)
+                {
+                    string initial = !string.IsNullOrWhiteSpace(program.ShortName) ? program.ShortName[..1] : "B";
+                    string dotCls = $"belt-{program.AccentClass}";
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <a class="hub-belt-card" asp-page="/Training/Details" asp-route-id="@program.Id">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="hub-belt-dot @dotCls">@initial</span>
+                                    <span class="badge bg-white text-dark border font-monospace">@program.ParticipantCount enrolled</span>
+                                </div>
+                                <h6 class="fw-bold text-dark mb-1">@program.Name</h6>
+                                <p class="text-muted small mb-3" style="font-size: 0.8rem;">@program.Description</p>
+                            </div>
+                            <div>
+                                <div class="d-flex justify-content-between small text-muted mb-1" style="font-size: 0.74rem;">
+                                    <span>@program.CompletedCount done · @program.InProgressCount active</span>
+                                    <strong class="text-dark">@program.CompletionRate%</strong>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar" style="width: @Math.Clamp(program.CompletionRate, 0, 100)%;"></div>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
     </section>
 </div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const spotlightPayloads = @Html.Raw(ov.SpotlightChartsJson);
+        const appBaseUrl = '@Url.Content("~/")';
+        let activeSpotlightChart = null;
+
+        function fmtCompactUsd(v) {
+            const n = Number(v || 0);
+            const abs = Math.abs(n);
+            const s = n < 0 ? '-' : '';
+            if (abs >= 1_000_000) return s + '$' + (abs / 1_000_000).toFixed(2) + 'M';
+            if (abs >= 1_000) return s + '$' + (abs / 1_000).toFixed(0) + 'k';
+            return s + '$' + abs.toFixed(0);
+        }
+
+        function switchSpotlight(tab) {
+            document.querySelectorAll('.hub-tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tab);
+            });
+
+            const titleEl = document.getElementById('spotlightTitle');
+            const linkEl = document.getElementById('spotlightDeepLink');
+            const ctx = document.getElementById('hubSpotlightCanvas');
+            if (!ctx) return;
+
+            if (activeSpotlightChart) {
+                activeSpotlightChart.destroy();
+                activeSpotlightChart = null;
+            }
+
+            if (tab === 'savings') {
+                if (titleEl) titleEl.textContent = 'AMCI Monthly Savings Trajectory (Actual vs 12M Rolling FCST)';
+                if (linkEl) linkEl.href = appBaseUrl + 'SavingsTracker';
+                const s = spotlightPayloads.savings || { labels: [], actual: [], forecast: [] };
+                activeSpotlightChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: s.labels,
+                        datasets: [
+                            {
+                                label: 'Actual ($)',
+                                data: s.actual,
+                                backgroundColor: '#10b981d9',
+                                borderColor: '#059669',
+                                borderWidth: 1,
+                                borderRadius: 5,
+                                stack: 'sav'
+                            },
+                            {
+                                label: '12M Rolling Forecast ($)',
+                                data: s.forecast,
+                                backgroundColor: '#3b82f6cc',
+                                borderColor: '#2563eb',
+                                borderWidth: 1,
+                                borderRadius: 5,
+                                stack: 'sav'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { usePointStyle: true, font: { weight: '600', size: 12 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: c => `${c.dataset.label}: $${Number(c.parsed.y || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } },
+                            y: { stacked: true, grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtCompactUsd(v), font: { size: 11 } } }
+                        }
+                    }
+                });
+            } else if (tab === 'wip') {
+                if (titleEl) titleEl.textContent = 'Live Shopfloor WIP by Division (TRIN Running · TROT Queue · HOLD)';
+                if (linkEl) linkEl.href = appBaseUrl + 'Shopfloor';
+                const w = spotlightPayloads.wip || { labels: [], trin: [], trot: [], hold: [] };
+                activeSpotlightChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: w.labels,
+                        datasets: [
+                            { label: 'TRIN (In-Machine)', data: w.trin, backgroundColor: '#10b981d9', borderRadius: 5 },
+                            { label: 'TROT (WIP Rack Queue)', data: w.trot, backgroundColor: '#f59e0bd9', borderRadius: 5 },
+                            { label: 'HOLD (Blocked)', data: w.hold, backgroundColor: '#ef4444d9', borderRadius: 5 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { usePointStyle: true, font: { weight: '600', size: 12 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: c => `${c.dataset.label}: ${Number(c.parsed.y || 0).toLocaleString('en-US')} pcs`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { weight: '700', size: 12 } } },
+                            y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => Number(v).toLocaleString('en-US'), font: { size: 11 } } }
+                        }
+                    }
+                });
+            } else if (tab === 'energy') {
+                if (titleEl) titleEl.textContent = 'Recent Plant Daily Electricity Consumption vs Jan–Jun 2026 Baseline (kWh)';
+                if (linkEl) linkEl.href = appBaseUrl + 'Electricity';
+                const e = spotlightPayloads.energy || { labels: [], values: [], baseline: 0 };
+                const datasets = [
+                    {
+                        label: 'Daily Consumption (kWh)',
+                        data: e.values,
+                        borderColor: '#d97706',
+                        backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                        borderWidth: 2.6,
+                        pointRadius: 3.5,
+                        tension: 0.32,
+                        fill: true
+                    }
+                ];
+                if (e.baseline > 0 && (e.labels || []).length > 0) {
+                    datasets.push({
+                        label: `Jan–Jun 2026 Baseline (${Number(e.baseline).toLocaleString('en-US')} kWh)`,
+                        data: e.labels.map(() => e.baseline),
+                        borderColor: '#059669',
+                        borderWidth: 2,
+                        borderDash: [6, 5],
+                        pointRadius: 0,
+                        fill: false
+                    });
+                }
+                activeSpotlightChart = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels: e.labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { usePointStyle: true, font: { weight: '600', size: 12 } } }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                            y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => Number(v).toLocaleString('en-US') + ' kWh', font: { size: 11 } } }
+                        }
+                    }
+                });
+            }
+        }
+
+        function initDynamicGreetingAndClock() {
+            const greetEl = document.getElementById('hubGreeting');
+            const clockEl = document.getElementById('hubLiveClock');
+            const update = () => {
+                const now = new Date();
+                const hr = now.getHours();
+                if (greetEl) {
+                    greetEl.textContent = hr < 12 ? 'Good Morning' : (hr < 18 ? 'Good Afternoon' : 'Good Evening');
+                }
+                if (clockEl) {
+                    const opts = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+                    clockEl.textContent = now.toLocaleDateString('en-GB', opts).replace(',', ' ·') + ' WIB';
+                }
+            };
+            update();
+            setInterval(update, 1000);
+        }
+
+        function initCountUpAndSpotlightGlow() {
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            document.querySelectorAll('.hub-kpi-card').forEach(card => {
+                card.addEventListener('mousemove', e => {
+                    const rect = card.getBoundingClientRect();
+                    card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+                    card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+                });
+            });
+
+            if (reduceMotion) return;
+
+            document.querySelectorAll('[data-countup]').forEach(el => {
+                const target = Number(el.dataset.countup || 0);
+                if (!target || isNaN(target)) return;
+                const prefix = el.dataset.prefix || '';
+                const suffix = el.dataset.suffix || '';
+                const duration = 750;
+                const start = performance.now();
+
+                const step = (ts) => {
+                    const progress = Math.min(1, (ts - start) / duration);
+                    const eased = 1 - Math.pow(1 - progress, 3);
+                    const val = Math.round(target * eased).toLocaleString('en-US');
+                    el.innerHTML = `${prefix}${val}${suffix ? `<span class="fs-6 fw-semibold text-muted">${suffix}</span>` : ''}`;
+                    if (progress < 1) requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initDynamicGreetingAndClock();
+            initCountUpAndSpotlightGlow();
+            switchSpotlight('savings');
+        });
+    </script>
+}

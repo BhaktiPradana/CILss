@@ -1,7 +1,13 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
 using LssTraining.Web.Data;
 using LssTraining.Web.Models;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Logging;
 
 namespace LssTraining.Web.Pages;
 
@@ -9,6 +15,7 @@ public class IndexModel(IDashboardRepository repository, ILogger<IndexModel> log
 {
     public DashboardMetrics Metrics { get; private set; } = new(0, 0, 0, 0, 0, 0);
     public IReadOnlyList<ProgramSummary> Programs { get; private set; } = [];
+    public EnterpriseHubOverview Overview { get; private set; } = new();
     public bool HasDatabaseError { get; private set; }
     public string UserRole => User.FindFirst(ClaimTypes.Role)?.Value ?? "User";
     public string UserInitials => string.Join("", (User.Identity?.Name ?? "U")
@@ -21,13 +28,22 @@ public class IndexModel(IDashboardRepository repository, ILogger<IndexModel> log
     {
         try
         {
+            Overview = await repository.GetEnterpriseOverviewAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Partial error loading enterprise hub overview.");
+        }
+
+        try
+        {
             Metrics = await repository.GetMetricsAsync(cancellationToken);
             Programs = await repository.GetProgramSummariesAsync(cancellationToken);
         }
         catch (Exception exception)
         {
-            HasDatabaseError = true;
-            logger.LogWarning(exception, "Database unavailable; using preview dashboard data.");
+            HasDatabaseError = Overview.SavingsTotalProjects == 0 && Overview.CapacityDevicesCount == 0 && Overview.LiveWipTotalLots == 0;
+            logger.LogWarning(exception, "Training tables unavailable; using fallback training summary.");
             LoadPreviewData();
         }
     }
