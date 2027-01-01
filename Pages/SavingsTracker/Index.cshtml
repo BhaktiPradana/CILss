@@ -47,6 +47,8 @@
         box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.06);
         transition: transform 0.18s ease, box-shadow 0.18s ease;
         height: 100%;
+        min-width: 0;
+        overflow: hidden;
     }
     .st-kpi-card:hover {
         transform: translateY(-2px);
@@ -208,9 +210,9 @@
     }
 
     <!-- Filter Bar -->
-    <div class="st-card p-3">
-        <form method="get" id="savingsFilterForm" class="row g-2 align-items-end">
-            <div class="col-6 col-md-2 col-lg-1">
+    <div class="st-card p-3 p-md-4">
+        <form method="get" id="savingsFilterForm" class="row g-3 align-items-end">
+            <div class="col-6 col-md-4 col-lg-2">
                 <label class="form-label small fw-bold text-muted mb-1">Fiscal Year</label>
                 <select asp-for="Filter.Year" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="0">All Years</option>
@@ -220,7 +222,7 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-3 col-lg-2">
+            <div class="col-6 col-md-4 col-lg-3">
                 <label class="form-label small fw-bold text-muted mb-1">Division</label>
                 <select asp-for="Filter.Department" id="selDepartment" class="form-select form-select-sm"
                         onchange="const pl = document.getElementById('selProductLine'); if (pl) pl.value = ''; this.form.submit();">
@@ -231,7 +233,7 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-3 col-lg-2">
+            <div class="col-12 col-md-4 col-lg-3">
                 <label class="form-label small fw-bold text-muted mb-1">Product Line</label>
                 <select asp-for="Filter.ProductLine" id="selProductLine" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">@(string.IsNullOrWhiteSpace(f.Department) ? "All Product Lines" : $"All {f.Department} Lines")</option>
@@ -256,7 +258,7 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-2 col-lg-2">
+            <div class="col-6 col-md-6 col-lg-2">
                 <label class="form-label small fw-bold text-muted mb-1">Project Status</label>
                 <select asp-for="Filter.ProjectStatus" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">All Statuses</option>
@@ -266,7 +268,7 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-2 col-lg-2">
+            <div class="col-6 col-md-6 col-lg-2">
                 <label class="form-label small fw-bold text-muted mb-1">Saving Status</label>
                 <select asp-for="Filter.SavingStatus" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">All Saving Status</option>
@@ -276,27 +278,24 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-4 col-lg-2">
+            <div class="col-12 col-md-5 col-lg-4">
+                <label class="form-label small fw-bold text-muted mb-1">Productivity Rule</label>
+                <select asp-for="Filter.ProductivityRule" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Productivity Rules</option>
+                    @foreach (var pr in d.AvailableProductivityRules)
+                    {
+                        <option value="@pr">@pr</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-4 col-lg-5">
                 <label class="form-label small fw-bold text-muted mb-1">Search Project / Lead</label>
-                <input type="text" asp-for="Filter.SearchTerm" class="form-control form-control-sm" placeholder="ID, name, lead..." />
+                <input type="text" asp-for="Filter.SearchTerm" class="form-control form-control-sm" placeholder="Search Project ID, name, lead..." />
             </div>
-            <div class="col-12 col-md-2 col-lg-1 d-flex gap-1">
-                <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">Apply</button>
-                <a asp-page="/SavingsTracker/Index" class="btn btn-outline-secondary btn-sm" title="Reset Filter">↺</a>
+            <div class="col-12 col-md-3 col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">Apply Filter</button>
+                <a asp-page="/SavingsTracker/Index" class="btn btn-outline-secondary btn-sm px-3" title="Reset Filter">Reset</a>
             </div>
-            @if (d.AvailableProductivityRules.Count > 0)
-            {
-                <div class="col-12 col-md-4">
-                    <label class="form-label small fw-bold text-muted mb-1">Productivity Rule</label>
-                    <select asp-for="Filter.ProductivityRule" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">All Productivity Rules</option>
-                        @foreach (var pr in d.AvailableProductivityRules)
-                        {
-                            <option value="@pr">@pr</option>
-                        }
-                    </select>
-                </div>
-            }
         </form>
     </div>
 
@@ -317,21 +316,21 @@
     {
         <!-- KPI Cards -->
         <div class="row g-3">
-            <div class="col-12 col-sm-6 col-xl">
+            <div class="col-12 col-sm-6 col-lg-4 col-xl">
                 <div class="st-kpi-card" style="border-top: 4px solid #059669;">
                     <div class="st-kpi-label">Actual Savings (@yrLabel)</div>
                     <div class="st-kpi-value text-success">$@d.TotalActualUsd.ToString("N0")</div>
                     <div class="st-kpi-sub">Realized YTD actual savings</div>
                 </div>
             </div>
-            <div class="col-12 col-sm-6 col-xl">
+            <div class="col-12 col-sm-6 col-lg-4 col-xl">
                 <div class="st-kpi-card" style="border-top: 4px solid #2563eb;">
                     <div class="st-kpi-label">Forecast Savings (@yrLabel)</div>
                     <div class="st-kpi-value text-primary">$@d.TotalForecastUsd.ToString("N0")</div>
                     <div class="st-kpi-sub">Pipeline FCST remaining</div>
                 </div>
             </div>
-            <div class="col-12 col-sm-6 col-xl">
+            <div class="col-12 col-sm-6 col-lg-4 col-xl">
                 <div class="st-kpi-card" style="border-top: 4px solid #0f172a;">
                     <div class="st-kpi-label">Total Actual + FCST (@yrLabel)</div>
                     <div class="st-kpi-value text-dark">$@d.TotalCombinedUsd.ToString("N0")</div>
@@ -346,7 +345,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-12 col-sm-6 col-xl">
+            <div class="col-12 col-sm-6 col-lg-6 col-xl">
                 <div class="st-kpi-card" style="border-top: 4px solid #7c3aed;">
                     <div class="st-kpi-label">Tracked Projects</div>
                     <div class="st-kpi-value" style="color: #7c3aed;">@d.TotalProjects.ToString("N0")</div>
@@ -357,9 +356,9 @@
                     </div>
                 </div>
             </div>
-            <div class="col-12 col-sm-6 col-xl">
+            <div class="col-12 col-sm-12 col-lg-6 col-xl">
                 <div class="st-kpi-card" style="border-top: 4px solid #d97706;">
-                    <div class="st-kpi-label">Top Department (@yrLabel)</div>
+                    <div class="st-kpi-label">Top Division (@yrLabel)</div>
                     <div class="st-kpi-value text-warning-emphasis fs-5 mt-2 text-truncate" title="@d.TopDepartmentName">@d.TopDepartmentName</div>
                     <div class="st-kpi-sub fw-bold text-dark font-monospace">$@d.TopDepartmentUsd.ToString("N0")</div>
                 </div>
@@ -438,11 +437,11 @@
                 }
             </div>
             <div class="p-3">
-                <div class="row g-2">
+                <div class="row g-3">
                     @foreach (var dept in d.DepartmentSummaries)
                     {
                         bool isActive = string.Equals(f.Department, dept.Department, StringComparison.OrdinalIgnoreCase);
-                        <div class="col-12 col-sm-6 col-lg-3">
+                        <div class="col-12 col-md-6 col-xl-3">
                             <div class="st-dept-card @(isActive ? "active-dept" : "")" onclick="filterByDepartment('@dept.Department.Replace("'", "\\'")')">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div class="fw-bold text-dark small text-truncate" title="@dept.Department">@dept.Department</div>
