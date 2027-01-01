@@ -565,7 +565,7 @@ END;";
                     if (string.IsNullOrWhiteSpace(pl)) continue;
                     string bu = GetCell(kv.Value, colBu);
                     string div = GetCell(kv.Value, colDiv);
-                    string dept = !string.IsNullOrWhiteSpace(div) ? div : (!string.IsNullOrWhiteSpace(bu) ? bu : "General");
+                    string dept = NormalizeDivisionName(!string.IsNullOrWhiteSpace(div) ? div : bu, pl);
 
                     output.RefMappings[pl] = new RefMapItem(pl, bu, dept);
                     if (!string.IsNullOrWhiteSpace(bu) && !string.IsNullOrWhiteSpace(div) && !buToDept.ContainsKey(bu))
@@ -902,9 +902,22 @@ END;";
         }
 
         if (!string.IsNullOrWhiteSpace(businessUnit) && buToDept.TryGetValue(businessUnit, out var div))
-            return div;
+            return NormalizeDivisionName(div, productLine);
 
-        return !string.IsNullOrWhiteSpace(businessUnit) ? businessUnit : "General";
+        return NormalizeDivisionName(businessUnit, productLine);
+    }
+
+    private static string NormalizeDivisionName(string? divisionOrBu, string? productLine)
+    {
+        string d = (divisionOrBu ?? string.Empty).Trim();
+        string pl = (productLine ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(d)
+            || d.Equals("Total Product Lines", StringComparison.OrdinalIgnoreCase)
+            || pl.Equals("General", StringComparison.OrdinalIgnoreCase))
+        {
+            return "General";
+        }
+        return d;
     }
 
     private static string BuildSharePointDownloadUrl(string url)

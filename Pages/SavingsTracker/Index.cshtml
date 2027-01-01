@@ -212,57 +212,73 @@
         <form method="get" id="savingsFilterForm" class="row g-2 align-items-end">
             <div class="col-6 col-md-2 col-lg-1">
                 <label class="form-label small fw-bold text-muted mb-1">Fiscal Year</label>
-                <select name="Filter.Year" class="form-select form-select-sm" onchange="this.form.submit()">
-                    <option value="0" selected="@(d.SelectedYear == 0)">All Years</option>
+                <select asp-for="Filter.Year" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="0">All Years</option>
                     @foreach (var y in d.AvailableYears)
                     {
-                        <option value="@y" selected="@(d.SelectedYear == y)">FY @y</option>
+                        <option value="@y">FY @y</option>
                     }
                 </select>
             </div>
             <div class="col-6 col-md-3 col-lg-2">
-                <label class="form-label small fw-bold text-muted mb-1">Department</label>
-                <select name="Filter.Department" id="selDepartment" class="form-select form-select-sm" onchange="this.form.submit()">
-                    <option value="">All Departments</option>
+                <label class="form-label small fw-bold text-muted mb-1">Division</label>
+                <select asp-for="Filter.Department" id="selDepartment" class="form-select form-select-sm"
+                        onchange="const pl = document.getElementById('selProductLine'); if (pl) pl.value = ''; this.form.submit();">
+                    <option value="">All Divisions</option>
                     @foreach (var dept in d.AvailableDepartments)
                     {
-                        <option value="@dept" selected="@(string.Equals(f.Department, dept, StringComparison.OrdinalIgnoreCase))">@dept</option>
+                        <option value="@dept">@dept</option>
                     }
                 </select>
             </div>
             <div class="col-6 col-md-3 col-lg-2">
                 <label class="form-label small fw-bold text-muted mb-1">Product Line</label>
-                <select name="Filter.ProductLine" class="form-select form-select-sm" onchange="this.form.submit()">
-                    <option value="">All Product Lines</option>
-                    @foreach (var pl in d.AvailableProductLines)
+                <select asp-for="Filter.ProductLine" id="selProductLine" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">@(string.IsNullOrWhiteSpace(f.Department) ? "All Product Lines" : $"All {f.Department} Lines")</option>
+                    @if (string.IsNullOrWhiteSpace(f.Department) && d.ProductLinesByDepartment.Count > 0)
                     {
-                        <option value="@pl" selected="@(string.Equals(f.ProductLine, pl, StringComparison.OrdinalIgnoreCase))">@pl</option>
+                        @foreach (var grp in d.ProductLinesByDepartment)
+                        {
+                            <optgroup label="@grp.Key">
+                                @foreach (var pl in grp.Value)
+                                {
+                                    <option value="@pl">@pl</option>
+                                }
+                            </optgroup>
+                        }
+                    }
+                    else
+                    {
+                        @foreach (var pl in d.AvailableProductLines)
+                        {
+                            <option value="@pl">@pl</option>
+                        }
                     }
                 </select>
             </div>
             <div class="col-6 col-md-2 col-lg-2">
                 <label class="form-label small fw-bold text-muted mb-1">Project Status</label>
-                <select name="Filter.ProjectStatus" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select asp-for="Filter.ProjectStatus" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">All Statuses</option>
                     @foreach (var st in d.AvailableProjectStatuses)
                     {
-                        <option value="@st" selected="@(string.Equals(f.ProjectStatus, st, StringComparison.OrdinalIgnoreCase))">@st</option>
+                        <option value="@st">@st</option>
                     }
                 </select>
             </div>
             <div class="col-6 col-md-2 col-lg-2">
                 <label class="form-label small fw-bold text-muted mb-1">Saving Status</label>
-                <select name="Filter.SavingStatus" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select asp-for="Filter.SavingStatus" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">All Saving Status</option>
                     @foreach (var ss in d.AvailableSavingStatuses)
                     {
-                        <option value="@ss" selected="@(string.Equals(f.SavingStatus, ss, StringComparison.OrdinalIgnoreCase))">@ss</option>
+                        <option value="@ss">@ss</option>
                     }
                 </select>
             </div>
             <div class="col-6 col-md-4 col-lg-2">
                 <label class="form-label small fw-bold text-muted mb-1">Search Project / Lead</label>
-                <input type="text" name="Filter.SearchTerm" value="@f.SearchTerm" class="form-control form-control-sm" placeholder="ID, name, lead..." />
+                <input type="text" asp-for="Filter.SearchTerm" class="form-control form-control-sm" placeholder="ID, name, lead..." />
             </div>
             <div class="col-12 col-md-2 col-lg-1 d-flex gap-1">
                 <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">Apply</button>
@@ -272,11 +288,11 @@
             {
                 <div class="col-12 col-md-4">
                     <label class="form-label small fw-bold text-muted mb-1">Productivity Rule</label>
-                    <select name="Filter.ProductivityRule" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select asp-for="Filter.ProductivityRule" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">All Productivity Rules</option>
                         @foreach (var pr in d.AvailableProductivityRules)
                         {
-                            <option value="@pr" selected="@(string.Equals(f.ProductivityRule, pr, StringComparison.OrdinalIgnoreCase))">@pr</option>
+                            <option value="@pr">@pr</option>
                         }
                     </select>
                 </div>
@@ -875,6 +891,8 @@
             const sel = document.getElementById('selDepartment');
             if (!sel) return;
             sel.value = dept;
+            const pl = document.getElementById('selProductLine');
+            if (pl) pl.value = '';
             document.getElementById('savingsFilterForm')?.submit();
         }
 

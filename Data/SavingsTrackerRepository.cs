@@ -137,6 +137,9 @@ END;";
             var allProjects = (await conn.QueryAsync<SavingsProjectRow>(
                 new CommandDefinition("SELECT * FROM [dbo].[CI_SavingsProject] ORDER BY TotalSavingsUsd DESC, ProjectID ASC", cancellationToken: ct))).ToList();
 
+            var refMapRows = (await conn.QueryAsync<(string ProductLine, string Department)>(
+                new CommandDefinition("SELECT ProductLine, Department FROM [dbo].[CI_SavingsProductLineMap] ORDER BY Department ASC, ProductLine ASC", cancellationToken: ct))).ToList();
+
             var allMonthly = (await conn.QueryAsync<SavingsMonthlyPoint>(
                 new CommandDefinition(@"
                     SELECT m.ProjectID, p.Department, m.PeriodDate, m.PeriodYear, m.PeriodMonth, m.ValueType, m.AmountUsd, m.IsAutoRolled
@@ -164,8 +167,70 @@ END;";
             int selectedYear = filter.Year ?? (result.AvailableYears.Contains(latestMeta.FiscalYear) ? latestMeta.FiscalYear : result.AvailableYears[0]);
             result.SelectedYear = selectedYear;
 
-            result.AvailableDepartments = allProjects.Select(p => p.Department).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToList();
-            result.AvailableProductLines = allProjects.Select(p => p.ProductLine).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToList();
+            // Build strict Division (Department) -> Product Line hierarchy from Reference Table + active projects
+            var plByDept = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rm in refMapRows)
+            {
+                string deptName = NormalizeDivisionName(rm.Department, rm.ProductLine);
+                if (string.IsNullOrWhiteSpace(deptName) || string.IsNullOrWhiteSpace(rm.ProductLine)) continue;
+                if (!plByDept.TryGetValue(deptName, out var set))
+                {
+                    set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    plByDept[deptName] = set;
+                }
+                set.Add(rm.ProductLine.Trim());
+            }
+
+            foreach (var proj in allProjects)
+            {
+                proj.Department = NormalizeDivisionName(proj.Department, proj.ProductLine);
+                if (!string.IsNullOrWhiteSpace(proj.Department) && !string.IsNullOrWhiteSpace(proj.ProductLine))
+                {
+                    if (!plByDept.TryGetValue(proj.Department, out var set))
+                    {
+                        set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        plByDept[proj.Department] = set;
+                    }
+                    set.Add(proj.ProductLine.Trim());
+                }
+            }
+
+            foreach (var m in allMonthly)
+                m.Department = NormalizeDivisionName(m.Department, null);
+
+            result.ProductLinesByDepartment = plByDept
+                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    kv => kv.Key,
+                    kv => kv.Value.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(),
+                    StringComparer.OrdinalIgnoreCase);
+
+            result.AvailableDepartments = result.ProductLinesByDepartment.Keys
+                .Union(allProjects.Select(p => p.Department).Where(x => !string.IsNullOrWhiteSpace(x)), StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // Cascade Product Line options strictly by selected Division (Department)
+            if (!string.IsNullOrWhiteSpace(filter.Department) &&
+                result.ProductLinesByDepartment.TryGetValue(filter.Department, out var deptProductLines))
+            {
+                result.AvailableProductLines = deptProductLines;
+                if (!string.IsNullOrWhiteSpace(filter.ProductLine) &&
+                    !deptProductLines.Contains(filter.ProductLine, StringComparer.OrdinalIgnoreCase))
+                {
+                    filter.ProductLine = null;
+                }
+            }
+            else
+            {
+                result.AvailableProductLines = result.ProductLinesByDepartment.Values
+                    .SelectMany(x => x)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+
+            result.EffectiveProductLine = filter.ProductLine;
             result.AvailableProjectStatuses = allProjects.Select(p => p.ProjectStatus).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToList();
             result.AvailableSavingStatuses = allProjects.Select(p => p.SavingStatus).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToList();
             result.AvailableProductivityRules = allProjects.Select(p => p.ProductivityRule).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToList();
@@ -420,7 +485,7 @@ END;";
                     if (string.IsNullOrWhiteSpace(pl)) continue;
                     string bu = wsRef.Cell(r, colBu).GetString().Trim();
                     string div = wsRef.Cell(r, colDiv).GetString().Trim();
-                    string dept = !string.IsNullOrWhiteSpace(div) ? div : (!string.IsNullOrWhiteSpace(bu) ? bu : "General");
+                    string dept = NormalizeDivisionName(!string.IsNullOrWhiteSpace(div) ? div : bu, pl);
 
                     refMappings[pl] = (pl, bu, dept);
                     if (!string.IsNullOrWhiteSpace(bu) && !string.IsNullOrWhiteSpace(div) && !buToDept.ContainsKey(bu))
@@ -800,9 +865,22 @@ END;";
         }
 
         if (!string.IsNullOrWhiteSpace(businessUnit) && buToDept.TryGetValue(businessUnit, out var mappedDiv))
-            return mappedDiv;
+            return NormalizeDivisionName(mappedDiv, productLine);
 
-        return !string.IsNullOrWhiteSpace(businessUnit) ? businessUnit : "General";
+        return NormalizeDivisionName(businessUnit, productLine);
+    }
+
+    private static string NormalizeDivisionName(string? divisionOrBu, string? productLine)
+    {
+        string d = (divisionOrBu ?? string.Empty).Trim();
+        string pl = (productLine ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(d)
+            || d.Equals("Total Product Lines", StringComparison.OrdinalIgnoreCase)
+            || pl.Equals("General", StringComparison.OrdinalIgnoreCase))
+        {
+            return "General";
+        }
+        return d;
     }
 
     private static int FindCol(IXLWorksheet ws, int headerRow, int maxCol, string keyword, int fallback, bool preferExact = false)

@@ -117,6 +117,8 @@ public class SavingsTrackerDashboardResult
     public List<int> AvailableYears { get; set; } = new();
     public List<string> AvailableDepartments { get; set; } = new();
     public List<string> AvailableProductLines { get; set; } = new();
+    public Dictionary<string, List<string>> ProductLinesByDepartment { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public string? EffectiveProductLine { get; set; }
     public List<string> AvailableProjectStatuses { get; set; } = new();
     public List<string> AvailableSavingStatuses { get; set; } = new();
     public List<string> AvailableProductivityRules { get; set; } = new();

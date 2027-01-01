@@ -30,6 +30,8 @@ public class IndexModel : PageModel
     public async Task OnGetAsync(CancellationToken ct)
     {
         Data = await _repository.GetDashboardAsync(Filter, ct);
+        Filter.Year = Data.SelectedYear;
+        Filter.ProductLine = Data.EffectiveProductLine;
     }
 
     public async Task<IActionResult> OnPostUploadExcelAsync(IFormFile? excelFile, CancellationToken ct)
