@@ -1,0 +1,958 @@
+@page
+@model LssTraining.Web.Pages.SavingsTracker.IndexModel
+@{
+    ViewData["Title"] = "AMCI Savings Tracker";
+    var d = Model.Data;
+    var f = Model.Filter;
+    string yrLabel = d.SelectedYear == 0 ? "All Years" : $"FY{d.SelectedYear}";
+}
+
+<style>
+    .st-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #0f766e 100%);
+        border-radius: 20px;
+        padding: 1.75rem 2rem;
+        color: #fff;
+        box-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.38);
+        position: relative;
+        overflow: hidden;
+    }
+    .st-hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.22), transparent 46%),
+                    radial-gradient(circle at 12% 90%, rgba(16, 185, 129, 0.16), transparent 40%);
+        pointer-events: none;
+    }
+    .st-hero-inner { position: relative; z-index: 1; }
+    .st-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: #e2e8f0;
+        backdrop-filter: blur(6px);
+    }
+    .st-kpi-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 1.15rem 1.25rem;
+        box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        height: 100%;
+    }
+    .st-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.12);
+    }
+    .st-kpi-label {
+        font-size: 0.73rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #64748b;
+    }
+    .st-kpi-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+        margin-top: 0.35rem;
+        font-variant-numeric: tabular-nums;
+    }
+    .st-kpi-sub {
+        font-size: 0.78rem;
+        color: #64748b;
+        margin-top: 0.35rem;
+    }
+    .st-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.07);
+    }
+    .st-card-header {
+        padding: 1.05rem 1.35rem;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+    .st-dept-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 0.95rem 1.05rem;
+        cursor: pointer;
+        transition: all 0.18s ease;
+        height: 100%;
+    }
+    .st-dept-card:hover {
+        background: #fff;
+        border-color: #2563eb;
+        box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.28);
+        transform: translateY(-2px);
+    }
+    .st-dept-card.active-dept {
+        background: #eff6ff;
+        border-color: #2563eb;
+        box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+    .st-badge-status {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.28rem 0.62rem;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+    .st-table th {
+        font-size: 0.73rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #475569;
+        background: #f8fafc;
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+    }
+    .st-table td {
+        vertical-align: middle;
+        font-size: 0.84rem;
+    }
+    .st-num {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .st-chart-box {
+        position: relative;
+        height: 360px;
+        width: 100%;
+    }
+    .st-chart-box-sm {
+        position: relative;
+        height: 300px;
+        width: 100%;
+    }
+    .st-toggle-group .btn {
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.3rem 0.75rem;
+    }
+</style>
+
+<div class="d-flex flex-column gap-4">
+    <!-- Hero Header -->
+    <div class="st-hero">
+        <div class="st-hero-inner d-flex justify-content-between align-items-start flex-wrap gap-3">
+            <div>
+                <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                    <span class="st-pill">💰 AMCI / CI PRODUCTIVITY TRACKER</span>
+                    <span class="st-pill">📅 @yrLabel · Report: @d.ReportMonth</span>
+                    @if (d.LastSyncDate.HasValue)
+                    {
+                        <span class="st-pill">🔄 Synced: @d.LastSyncDate.Value.ToString("dd MMM yyyy HH:mm")</span>
+                    }
+                </div>
+                <h1 class="h3 fw-bold mb-1 text-white">Department Savings Tracker</h1>
+                <p class="mb-0 small text-white-50">
+                    Tracking Actual &amp; Forecast (FCST) USD savings per project and department mapped from AMCI Reference Table.
+                    @if (!string.IsNullOrWhiteSpace(d.SourceFile) && d.SourceFile != "-")
+                    {
+                        <span class="ms-1 text-white-50">· Source: <strong class="text-white">@d.SourceFile</strong></span>
+                    }
+                </p>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-light btn-sm fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2"
+                        data-bs-toggle="modal" data-bs-target="#uploadExcelModal">
+                    <span>📤</span> Import Excel (.xlsx)
+                </button>
+                <a class="btn btn-outline-light btn-sm fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2"
+                   asp-page-handler="ExportExcel"
+                   asp-route-Filter.Year="@d.SelectedYear"
+                   asp-route-Filter.Department="@f.Department"
+                   asp-route-Filter.ProductLine="@f.ProductLine"
+                   asp-route-Filter.ProjectStatus="@f.ProjectStatus"
+                   asp-route-Filter.SavingStatus="@f.SavingStatus"
+                   asp-route-Filter.ProductivityRule="@f.ProductivityRule"
+                   asp-route-Filter.SearchTerm="@f.SearchTerm">
+                    <span>📥</span> Export Excel
+                </a>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    {
+        <div class="alert @(Model.StatusIsError ? "alert-danger" : "alert-success") alert-dismissible fade show rounded-4 shadow-sm mb-0" role="alert">
+            <strong>@(Model.StatusIsError ? "Import Gagal:" : "Import Sukses:")</strong> @Model.StatusMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (d.HasDatabaseError)
+    {
+        <div class="alert alert-danger rounded-4 shadow-sm mb-0">
+            <strong>Database Error:</strong> @d.ErrorMessage
+        </div>
+    }
+
+    <!-- Filter Bar -->
+    <div class="st-card p-3">
+        <form method="get" id="savingsFilterForm" class="row g-2 align-items-end">
+            <div class="col-6 col-md-2 col-lg-1">
+                <label class="form-label small fw-bold text-muted mb-1">Fiscal Year</label>
+                <select name="Filter.Year" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="0" selected="@(d.SelectedYear == 0)">All Years</option>
+                    @foreach (var y in d.AvailableYears)
+                    {
+                        <option value="@y" selected="@(d.SelectedYear == y)">FY @y</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small fw-bold text-muted mb-1">Department</label>
+                <select name="Filter.Department" id="selDepartment" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Departments</option>
+                    @foreach (var dept in d.AvailableDepartments)
+                    {
+                        <option value="@dept" selected="@(string.Equals(f.Department, dept, StringComparison.OrdinalIgnoreCase))">@dept</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small fw-bold text-muted mb-1">Product Line</label>
+                <select name="Filter.ProductLine" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Product Lines</option>
+                    @foreach (var pl in d.AvailableProductLines)
+                    {
+                        <option value="@pl" selected="@(string.Equals(f.ProductLine, pl, StringComparison.OrdinalIgnoreCase))">@pl</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2 col-lg-2">
+                <label class="form-label small fw-bold text-muted mb-1">Project Status</label>
+                <select name="Filter.ProjectStatus" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Statuses</option>
+                    @foreach (var st in d.AvailableProjectStatuses)
+                    {
+                        <option value="@st" selected="@(string.Equals(f.ProjectStatus, st, StringComparison.OrdinalIgnoreCase))">@st</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2 col-lg-2">
+                <label class="form-label small fw-bold text-muted mb-1">Saving Status</label>
+                <select name="Filter.SavingStatus" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Saving Status</option>
+                    @foreach (var ss in d.AvailableSavingStatuses)
+                    {
+                        <option value="@ss" selected="@(string.Equals(f.SavingStatus, ss, StringComparison.OrdinalIgnoreCase))">@ss</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label small fw-bold text-muted mb-1">Search Project / Lead</label>
+                <input type="text" name="Filter.SearchTerm" value="@f.SearchTerm" class="form-control form-control-sm" placeholder="ID, name, lead..." />
+            </div>
+            <div class="col-12 col-md-2 col-lg-1 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">Apply</button>
+                <a asp-page="/SavingsTracker/Index" class="btn btn-outline-secondary btn-sm" title="Reset Filter">↺</a>
+            </div>
+            @if (d.AvailableProductivityRules.Count > 0)
+            {
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-bold text-muted mb-1">Productivity Rule</label>
+                    <select name="Filter.ProductivityRule" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Productivity Rules</option>
+                        @foreach (var pr in d.AvailableProductivityRules)
+                        {
+                            <option value="@pr" selected="@(string.Equals(f.ProductivityRule, pr, StringComparison.OrdinalIgnoreCase))">@pr</option>
+                        }
+                    </select>
+                </div>
+            }
+        </form>
+    </div>
+
+    @if (!d.HasData)
+    {
+        <div class="st-card p-5 text-center">
+            <div class="fs-1 mb-2">📊</div>
+            <h4 class="fw-bold">Belum Ada Data AMCI Savings Tracker</h4>
+            <p class="text-muted mb-3">
+                Silakan sinkronisasi melalui aplikasi <strong>CISyncHub</strong> (tab <em>Savings Tracker</em>) atau upload file Excel <code>Master AMCI Project Savings Tracker</code> langsung melalui tombol di bawah.
+            </p>
+            <button type="button" class="btn btn-primary fw-semibold px-4" data-bs-toggle="modal" data-bs-target="#uploadExcelModal">
+                📤 Upload Excel Sekarang
+            </button>
+        </div>
+    }
+    else
+    {
+        <!-- KPI Cards -->
+        <div class="row g-3">
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="st-kpi-card" style="border-top: 4px solid #059669;">
+                    <div class="st-kpi-label">Actual Savings (@yrLabel)</div>
+                    <div class="st-kpi-value text-success">$@d.TotalActualUsd.ToString("N0")</div>
+                    <div class="st-kpi-sub">Realized YTD actual savings</div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="st-kpi-card" style="border-top: 4px solid #2563eb;">
+                    <div class="st-kpi-label">Forecast Savings (@yrLabel)</div>
+                    <div class="st-kpi-value text-primary">$@d.TotalForecastUsd.ToString("N0")</div>
+                    <div class="st-kpi-sub">Pipeline FCST remaining</div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="st-kpi-card" style="border-top: 4px solid #0f172a;">
+                    <div class="st-kpi-label">Total Actual + FCST (@yrLabel)</div>
+                    <div class="st-kpi-value text-dark">$@d.TotalCombinedUsd.ToString("N0")</div>
+                    <div class="mt-2">
+                        <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Actualized</span>
+                            <span class="fw-bold text-success">@d.RealizationPercent.ToString("0.0")%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: @Math.Clamp(d.RealizationPercent, 0, 100)%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="st-kpi-card" style="border-top: 4px solid #7c3aed;">
+                    <div class="st-kpi-label">Tracked Projects</div>
+                    <div class="st-kpi-value" style="color: #7c3aed;">@d.TotalProjects.ToString("N0")</div>
+                    <div class="st-kpi-sub">
+                        <span class="text-success fw-semibold">@d.CompletedProjects Done</span> ·
+                        <span class="text-primary fw-semibold">@d.WipProjects WIP</span> ·
+                        <span class="text-muted">@d.CanceledProjects Cancel</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="st-kpi-card" style="border-top: 4px solid #d97706;">
+                    <div class="st-kpi-label">Top Department (@yrLabel)</div>
+                    <div class="st-kpi-value text-warning-emphasis fs-5 mt-2 text-truncate" title="@d.TopDepartmentName">@d.TopDepartmentName</div>
+                    <div class="st-kpi-sub fw-bold text-dark font-monospace">$@d.TopDepartmentUsd.ToString("N0")</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Primary Chart: Savings Trend by Department -->
+        <div class="st-card">
+            <div class="st-card-header">
+                <div>
+                    <h5 class="fw-bold mb-0">📈 Department Savings Trend Chart (@yrLabel)</h5>
+                    <small class="text-muted">Perbandingan tren savings ($) bulanan &amp; kumulatif untuk setiap department (Actual + FCST)</small>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <div class="btn-group st-toggle-group" role="group">
+                        <button type="button" class="btn btn-primary active" id="btnModeMonthly" onclick="setTrendMode('monthly')">Monthly</button>
+                        <button type="button" class="btn btn-outline-primary" id="btnModeCumulative" onclick="setTrendMode('cumulative')">Cumulative</button>
+                    </div>
+                    <div class="btn-group st-toggle-group" role="group">
+                        <button type="button" class="btn btn-dark active" id="btnTypeLine" onclick="setTrendType('line')">Line Trend</button>
+                        <button type="button" class="btn btn-outline-dark" id="btnTypeBar" onclick="setTrendType('bar')">Stacked Bar</button>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-md-4">
+                <div class="st-chart-box">
+                    <canvas id="deptTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Secondary Analytics Row -->
+        <div class="row g-3">
+            <div class="col-12 col-lg-7">
+                <div class="st-card h-100">
+                    <div class="st-card-header">
+                        <div>
+                            <h6 class="fw-bold mb-0">💵 Actual vs Forecast Monthly Trajectory (@yrLabel)</h6>
+                            <small class="text-muted">Realisasi Actual ($) vs Forecast ($) bulanan beserta kurva kumulatif</small>
+                        </div>
+                    </div>
+                    <div class="p-3">
+                        <div class="st-chart-box-sm">
+                            <canvas id="actualVsFcstChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-5">
+                <div class="st-card h-100">
+                    <div class="st-card-header">
+                        <div>
+                            <h6 class="fw-bold mb-0">🏢 Savings by Department (@yrLabel)</h6>
+                            <small class="text-muted">Komparasi Actual &amp; FCST ($) per department</small>
+                        </div>
+                    </div>
+                    <div class="p-3">
+                        <div class="st-chart-box-sm">
+                            <canvas id="deptBarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Department Scorecard Strip -->
+        <div class="st-card">
+            <div class="st-card-header">
+                <div>
+                    <h6 class="fw-bold mb-0">🧭 Department Scorecards</h6>
+                    <small class="text-muted">Klik kartu department untuk langsung memfilter daftar project &amp; chart</small>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(f.Department))
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="filterByDepartment('')">Show All Departments</button>
+                }
+            </div>
+            <div class="p-3">
+                <div class="row g-2">
+                    @foreach (var dept in d.DepartmentSummaries)
+                    {
+                        bool isActive = string.Equals(f.Department, dept.Department, StringComparison.OrdinalIgnoreCase);
+                        <div class="col-12 col-sm-6 col-lg-3">
+                            <div class="st-dept-card @(isActive ? "active-dept" : "")" onclick="filterByDepartment('@dept.Department.Replace("'", "\\'")')">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="fw-bold text-dark small text-truncate" title="@dept.Department">@dept.Department</div>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@dept.ProjectCount proj</span>
+                                </div>
+                                <div class="fs-5 fw-extrabold text-dark font-monospace mt-2">$@dept.TotalUsd.ToString("N0")</div>
+                                <div class="d-flex justify-content-between small mt-1">
+                                    <span class="text-success fw-semibold">Act: $@dept.ActualUsd.ToString("N0")</span>
+                                    <span class="text-primary fw-semibold">Fcst: $@dept.ForecastUsd.ToString("N0")</span>
+                                </div>
+                                <div class="progress mt-2" style="height: 5px;">
+                                    <div class="progress-bar bg-primary" style="width: @Math.Clamp(dept.SharePercent, 0, 100)%"></div>
+                                </div>
+                                <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 0.72rem;">
+                                    <span>@dept.CompletedProjects Done · @dept.ActiveProjects WIP</span>
+                                    <span>@dept.SharePercent.ToString("0.0")% share</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Project Tracking Table -->
+        <div class="st-card">
+            <div class="st-card-header">
+                <div>
+                    <h5 class="fw-bold mb-0">📋 Project Savings Register (@d.Projects.Count.ToString("N0") Projects)</h5>
+                    <small class="text-muted">Klik baris atau tombol <strong>Monthly</strong> untuk melihat detail Actual vs FCST per bulan</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <input type="text" id="quickTableSearch" class="form-control form-control-sm" style="width: 240px;" placeholder="🔍 Filter cepat di tabel..." oninput="filterProjectTable()" />
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover st-table mb-0" id="projectsTable">
+                    <thead>
+                        <tr>
+                            <th class="ps-3" onclick="sortTable(0)">Project ID</th>
+                            <th onclick="sortTable(1)">Project Name</th>
+                            <th onclick="sortTable(2)">Department</th>
+                            <th onclick="sortTable(3)">Product Line</th>
+                            <th onclick="sortTable(4)">Project Lead</th>
+                            <th onclick="sortTable(5)">Project Status</th>
+                            <th onclick="sortTable(6)">Saving Status</th>
+                            <th onclick="sortTable(7)">Productivity Rule</th>
+                            <th class="text-end" onclick="sortTable(8, true)">Actual ($)</th>
+                            <th class="text-end" onclick="sortTable(9, true)">FCST ($)</th>
+                            <th class="text-end" onclick="sortTable(10, true)">Total ($)</th>
+                            <th class="text-center pe-3">Track</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in d.Projects)
+                        {
+                            string pBadge = p.ProjectStatus.Contains("Completed", StringComparison.OrdinalIgnoreCase)
+                                ? "bg-success-subtle text-success border border-success-subtle"
+                                : p.ProjectStatus.Equals("WIP", StringComparison.OrdinalIgnoreCase)
+                                    ? "bg-primary-subtle text-primary border border-primary-subtle"
+                                    : p.ProjectStatus.Contains("Cancel", StringComparison.OrdinalIgnoreCase)
+                                        ? "bg-danger-subtle text-danger border border-danger-subtle"
+                                        : "bg-secondary-subtle text-secondary";
+
+                            string sBadge = p.SavingStatus.Equals("Ongoing", StringComparison.OrdinalIgnoreCase)
+                                ? "bg-emerald-subtle bg-success text-white"
+                                : p.SavingStatus.Contains("Not yet", StringComparison.OrdinalIgnoreCase)
+                                    ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                                    : "bg-light text-muted border";
+
+                            <tr style="cursor:pointer;" onclick="openProjectModal('@p.ProjectID.Replace("'", "\\'")')">
+                                <td class="ps-3 fw-bold font-monospace text-primary">@p.ProjectID</td>
+                                <td style="max-width: 260px;">
+                                    <div class="fw-semibold text-dark text-truncate" title="@p.ProjectName">@p.ProjectName</div>
+                                    @if (!string.IsNullOrWhiteSpace(p.SavingsType))
+                                    {
+                                        <span class="text-muted" style="font-size: 0.72rem;">@p.SavingsType @(string.IsNullOrWhiteSpace(p.SustainEta) ? "" : $"· ETA {p.SustainEta}")</span>
+                                    }
+                                </td>
+                                <td><span class="badge bg-light text-dark border">@p.Department</span></td>
+                                <td class="small text-muted">@p.ProductLine</td>
+                                <td class="small">@p.ProjectLead</td>
+                                <td><span class="st-badge-status @pBadge">@p.ProjectStatus</span></td>
+                                <td><span class="st-badge-status @sBadge">@p.SavingStatus</span></td>
+                                <td class="small text-muted" style="max-width: 190px;">
+                                    <div class="text-truncate" title="@p.ProductivityRule">@p.ProductivityRule</div>
+                                </td>
+                                <td class="text-end st-num text-success fw-semibold" data-val="@p.SelectedActualUsd">$@p.SelectedActualUsd.ToString("N0")</td>
+                                <td class="text-end st-num text-primary fw-semibold" data-val="@p.SelectedForecastUsd">$@p.SelectedForecastUsd.ToString("N0")</td>
+                                <td class="text-end st-num fw-bold text-dark" data-val="@p.SelectedTotalUsd">$@p.SelectedTotalUsd.ToString("N0")</td>
+                                <td class="text-center pe-3">
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                                            onclick="event.stopPropagation(); openProjectModal('@p.ProjectID.Replace("'", "\\'")')">
+                                        📈 Monthly
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Project Monthly Detail Modal -->
+<div class="modal fade" id="projectDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <div class="modal-header bg-dark text-white rounded-top-4">
+                <div>
+                    <span class="badge bg-primary me-2 font-monospace" id="mdProjId">-</span>
+                    <span class="badge bg-secondary" id="mdProjDept">-</span>
+                    <h5 class="modal-title fw-bold mt-1 mb-0" id="mdProjName">Project Detail</h5>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-2 mb-3 small">
+                    <div class="col-md-4"><span class="text-muted">Project Lead:</span> <strong id="mdLead">-</strong></div>
+                    <div class="col-md-4"><span class="text-muted">Product Line:</span> <strong id="mdPl">-</strong></div>
+                    <div class="col-md-4"><span class="text-muted">Status:</span> <strong id="mdStatus">-</strong></div>
+                    <div class="col-md-6"><span class="text-muted">Productivity Rule:</span> <strong id="mdRule">-</strong></div>
+                    <div class="col-md-3"><span class="text-muted">SDAIS:</span> <strong id="mdSdais">-</strong></div>
+                    <div class="col-md-3"><span class="text-muted">Run-Rate (12M):</span> <strong id="mdRunRate" class="font-monospace">-</strong></div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <div class="p-2 px-3 rounded-3 bg-success-subtle border border-success-subtle">
+                            <div class="small text-success fw-bold">Actual (@yrLabel)</div>
+                            <div class="fs-5 fw-bold font-monospace text-success" id="mdActual">$0</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 px-3 rounded-3 bg-primary-subtle border border-primary-subtle">
+                            <div class="small text-primary fw-bold">Forecast (@yrLabel)</div>
+                            <div class="fs-5 fw-bold font-monospace text-primary" id="mdFcst">$0</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 px-3 rounded-3 bg-light border">
+                            <div class="small text-muted fw-bold">Total (@yrLabel)</div>
+                            <div class="fs-5 fw-bold font-monospace text-dark" id="mdTotal">$0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="height: 240px;" class="mb-3">
+                    <canvas id="projectMonthlyChart"></canvas>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Month</th>
+                                <th class="text-center">Type</th>
+                                <th class="text-end">Savings (USD)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mdMonthlyBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Upload / Import Excel Modal -->
+<div class="modal fade" id="uploadExcelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <form method="post" asp-page-handler="UploadExcel" enctype="multipart/form-data">
+                <div class="modal-header bg-primary text-white rounded-top-4">
+                    <h5 class="modal-title fw-bold">📤 Import AMCI Project Savings Excel</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-muted">
+                        Pilih file bulanan <strong>Master AMCI Project Savings Tracker (.xlsx)</strong>.
+                        Sistem otomatis membaca sheet <code>Projects</code> &amp; mapping Department dari <code>Reference Table</code> (Product Line → Division), lalu memperbarui seluruh angka Actual &amp; FCST ($) di database <code>CI_LSS</code>.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">File Excel (.xlsx)</label>
+                        <input type="file" name="excelFile" accept=".xlsx" class="form-control" required />
+                    </div>
+                    <div class="alert alert-light border small mb-0">
+                        💡 Untuk penarikan otomatis bulanan dari folder SharePoint/OneDrive yang berubah tiap bulan (<code>01 - January</code> s/d <code>12 - December</code>), gunakan tab <strong>Savings Tracker</strong> di aplikasi <strong>CISyncHub</strong>.
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold px-3">Import &amp; Update Database</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const trendData = @Html.Raw(d.TrendChartJson);
+        const actualVsFcstData = @Html.Raw(d.ActualVsFcstChartJson);
+        const deptShareData = @Html.Raw(d.DepartmentShareJson);
+        const projectMonthlyMap = @Html.Raw(d.ProjectMonthlyMapJson);
+
+        let trendMode = 'monthly';
+        let trendType = 'line';
+        let deptTrendChart = null;
+        let projectModalChart = null;
+
+        function fmtUsd(v) {
+            const num = Number(v || 0);
+            const sign = num < 0 ? '-' : '';
+            return sign + '$' + Math.abs(num).toLocaleString('en-US', { maximumFractionDigits: 0 });
+        }
+
+        function fmtUsdCompact(v) {
+            const num = Number(v || 0);
+            const abs = Math.abs(num);
+            const sign = num < 0 ? '-' : '';
+            if (abs >= 1_000_000) return sign + '$' + (abs / 1_000_000).toFixed(2) + 'M';
+            if (abs >= 1_000) return sign + '$' + (abs / 1_000).toFixed(0) + 'k';
+            return sign + '$' + abs.toFixed(0);
+        }
+
+        function renderDeptTrendChart() {
+            const ctx = document.getElementById('deptTrendChart');
+            if (!ctx || !trendData || !trendData.labels) return;
+
+            if (deptTrendChart) deptTrendChart.destroy();
+
+            const datasets = (trendData.departments || []).map(dept => {
+                const values = trendMode === 'cumulative' ? dept.cumulative : dept.monthly;
+                if (trendType === 'bar') {
+                    return {
+                        label: dept.label,
+                        data: values,
+                        backgroundColor: dept.color + 'cc',
+                        borderColor: dept.color,
+                        borderWidth: 1,
+                        borderRadius: 4
+                    };
+                }
+                return {
+                    label: dept.label,
+                    data: values,
+                    borderColor: dept.color,
+                    backgroundColor: dept.color + '1f',
+                    borderWidth: 2.6,
+                    pointRadius: 3.5,
+                    pointHoverRadius: 6,
+                    tension: 0.32,
+                    fill: trendMode === 'cumulative'
+                };
+            });
+
+            const labelsWithType = trendData.labels.map((lbl, idx) => {
+                const t = (trendData.periodTypes || [])[idx];
+                return t === 'FCST' ? `${lbl} (FCST)` : lbl;
+            });
+
+            deptTrendChart = new Chart(ctx, {
+                type: trendType,
+                data: { labels: labelsWithType, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { usePointStyle: true, boxWidth: 10, padding: 14, font: { weight: '600', size: 12 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${fmtUsd(ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: trendType === 'bar',
+                            grid: { display: false },
+                            ticks: { font: { size: 11 } }
+                        },
+                        y: {
+                            stacked: trendType === 'bar',
+                            grid: { color: '#f1f5f9' },
+                            ticks: { callback: (v) => fmtUsdCompact(v), font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function setTrendMode(mode) {
+            trendMode = mode;
+            document.getElementById('btnModeMonthly')?.classList.toggle('btn-primary', mode === 'monthly');
+            document.getElementById('btnModeMonthly')?.classList.toggle('btn-outline-primary', mode !== 'monthly');
+            document.getElementById('btnModeCumulative')?.classList.toggle('btn-primary', mode === 'cumulative');
+            document.getElementById('btnModeCumulative')?.classList.toggle('btn-outline-primary', mode !== 'cumulative');
+            renderDeptTrendChart();
+        }
+
+        function setTrendType(type) {
+            trendType = type;
+            document.getElementById('btnTypeLine')?.classList.toggle('btn-dark', type === 'line');
+            document.getElementById('btnTypeLine')?.classList.toggle('btn-outline-dark', type !== 'line');
+            document.getElementById('btnTypeBar')?.classList.toggle('btn-dark', type === 'bar');
+            document.getElementById('btnTypeBar')?.classList.toggle('btn-outline-dark', type !== 'bar');
+            renderDeptTrendChart();
+        }
+
+        function renderSecondaryCharts() {
+            const ctxAvf = document.getElementById('actualVsFcstChart');
+            if (ctxAvf && actualVsFcstData && actualVsFcstData.labels) {
+                new Chart(ctxAvf, {
+                    data: {
+                        labels: actualVsFcstData.labels,
+                        datasets: [
+                            {
+                                type: 'bar',
+                                label: 'Actual ($)',
+                                data: actualVsFcstData.actual,
+                                backgroundColor: '#10b981cc',
+                                borderColor: '#059669',
+                                borderWidth: 1,
+                                borderRadius: 4,
+                                stack: 'monthly',
+                                yAxisID: 'y'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Forecast ($)',
+                                data: actualVsFcstData.forecast,
+                                backgroundColor: '#3b82f6bb',
+                                borderColor: '#2563eb',
+                                borderWidth: 1,
+                                borderRadius: 4,
+                                stack: 'monthly',
+                                yAxisID: 'y'
+                            },
+                            {
+                                type: 'line',
+                                label: 'Cumulative ($)',
+                                data: actualVsFcstData.cumulative,
+                                borderColor: '#0f172a',
+                                backgroundColor: '#0f172a',
+                                borderWidth: 2.2,
+                                pointRadius: 2.5,
+                                tension: 0.3,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { usePointStyle: true, font: { size: 11, weight: '600' } } },
+                            tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtUsd(c.parsed.y)}` } }
+                        },
+                        scales: {
+                            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+                            y: { stacked: true, position: 'left', grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtUsdCompact(v), font: { size: 10 } } },
+                            y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: v => fmtUsdCompact(v), font: { size: 10 } } }
+                        }
+                    }
+                });
+            }
+
+            const ctxDept = document.getElementById('deptBarChart');
+            if (ctxDept && deptShareData && deptShareData.labels) {
+                new Chart(ctxDept, {
+                    type: 'bar',
+                    data: {
+                        labels: deptShareData.labels,
+                        datasets: [
+                            {
+                                label: 'Actual ($)',
+                                data: deptShareData.actual,
+                                backgroundColor: '#10b981cc',
+                                borderColor: '#059669',
+                                borderWidth: 1,
+                                borderRadius: 4
+                            },
+                            {
+                                label: 'Forecast ($)',
+                                data: deptShareData.forecast,
+                                backgroundColor: '#3b82f6bb',
+                                borderColor: '#2563eb',
+                                borderWidth: 1,
+                                borderRadius: 4
+                            }
+                        ]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', labels: { usePointStyle: true, font: { size: 11, weight: '600' } } },
+                            tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtUsd(c.parsed.x)}` } }
+                        },
+                        scales: {
+                            x: { stacked: true, grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtUsdCompact(v), font: { size: 10 } } },
+                            y: { stacked: true, grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } }
+                        }
+                    }
+                });
+            }
+        }
+
+        function filterByDepartment(dept) {
+            const sel = document.getElementById('selDepartment');
+            if (!sel) return;
+            sel.value = dept;
+            document.getElementById('savingsFilterForm')?.submit();
+        }
+
+        function openProjectModal(projectId) {
+            const item = projectMonthlyMap[projectId];
+            if (!item) return;
+
+            document.getElementById('mdProjId').textContent = item.projectId;
+            document.getElementById('mdProjDept').textContent = item.department;
+            document.getElementById('mdProjName').textContent = item.projectName;
+            document.getElementById('mdLead').textContent = item.projectLead || '-';
+            document.getElementById('mdPl').textContent = item.productLine || '-';
+            document.getElementById('mdStatus').textContent = `${item.projectStatus || '-'} / ${item.savingStatus || '-'}`;
+            document.getElementById('mdRule').textContent = item.productivityRule || '-';
+            document.getElementById('mdSdais').textContent = item.sdaisStatus || '-';
+            document.getElementById('mdRunRate').textContent = fmtUsd(item.runRateUsd);
+            document.getElementById('mdActual').textContent = fmtUsd(item.actualUsd);
+            document.getElementById('mdFcst').textContent = fmtUsd(item.forecastUsd);
+            document.getElementById('mdTotal').textContent = fmtUsd((item.actualUsd || 0) + (item.forecastUsd || 0));
+
+            const tbody = document.getElementById('mdMonthlyBody');
+            const months = item.months || [];
+            if (months.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada angka savings bulanan pada periode tahun terpilih.</td></tr>';
+            } else {
+                tbody.innerHTML = months.map(m => `
+                    <tr>
+                        <td class="fw-semibold">${m.label}</td>
+                        <td class="text-center">
+                            <span class="badge ${m.type === 'ACTUAL' ? 'bg-success' : 'bg-primary'}">${m.type}</span>
+                        </td>
+                        <td class="text-end font-monospace fw-bold ${m.amount < 0 ? 'text-danger' : 'text-dark'}">${fmtUsd(m.amount)}</td>
+                    </tr>`).join('');
+            }
+
+            const ctx = document.getElementById('projectMonthlyChart');
+            if (projectModalChart) projectModalChart.destroy();
+            projectModalChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: months.map(m => m.label),
+                    datasets: [{
+                        label: 'Monthly Savings ($)',
+                        data: months.map(m => m.amount),
+                        backgroundColor: months.map(m => m.type === 'ACTUAL' ? '#10b981cc' : '#3b82f6cc'),
+                        borderColor: months.map(m => m.type === 'ACTUAL' ? '#059669' : '#2563eb'),
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (c) => `${months[c.dataIndex]?.type || ''}: ${fmtUsd(c.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                        y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => fmtUsdCompact(v), font: { size: 10 } } }
+                    }
+                }
+            });
+
+            new bootstrap.Modal(document.getElementById('projectDetailModal')).show();
+        }
+
+        function filterProjectTable() {
+            const q = (document.getElementById('quickTableSearch')?.value || '').toLowerCase().trim();
+            const rows = document.querySelectorAll('#projectsTable tbody tr');
+            rows.forEach(tr => {
+                tr.style.display = !q || tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+            });
+        }
+
+        let sortState = { col: -1, asc: true };
+        function sortTable(colIdx, isNumeric = false) {
+            const tbody = document.querySelector('#projectsTable tbody');
+            if (!tbody) return;
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const asc = sortState.col === colIdx ? !sortState.asc : !isNumeric;
+            sortState = { col: colIdx, asc };
+
+            rows.sort((a, b) => {
+                const ca = a.children[colIdx];
+                const cb = b.children[colIdx];
+                if (isNumeric) {
+                    const va = parseFloat(ca?.dataset.val || '0');
+                    const vb = parseFloat(cb?.dataset.val || '0');
+                    return asc ? va - vb : vb - va;
+                }
+                const sa = (ca?.innerText || '').trim().toLowerCase();
+                const sb = (cb?.innerText || '').trim().toLowerCase();
+                return asc ? sa.localeCompare(sb) : sb.localeCompare(sa);
+            });
+            rows.forEach(r => tbody.appendChild(r));
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderDeptTrendChart();
+            renderSecondaryCharts();
+        });
+    </script>
+}

@@ -1,863 +1,863 @@
+#nullable enable
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
 namespace CISyncHub;
 
 partial class MainForm
 {
-    private System.ComponentModel.IContainer components = null;
+    private System.ComponentModel.IContainer? components = null;
 
     protected override void Dispose(bool disposing)
     {
         if (disposing && (components != null))
-        {
             components.Dispose();
-        }
         base.Dispose(disposing);
     }
 
-    private System.Windows.Forms.Panel topHeaderPanel;
-    private System.Windows.Forms.Label lblAppTitle;
-    private System.Windows.Forms.Label lblAppSubtitle;
-    private System.Windows.Forms.TabControl tabControl;
-    private System.Windows.Forms.TabPage tabDashboard;
-    private System.Windows.Forms.TabPage tabYield;
-    private System.Windows.Forms.TabPage tabEmployee;
-    private System.Windows.Forms.TabPage tabIECycleTime;
-    private System.Windows.Forms.TabPage tabProcessQuantity;
-    private System.Windows.Forms.TabPage tabConnections;
-    
-    // Dashboard Tab Controls
-    private System.Windows.Forms.Button btnSyncAll;
-    private System.Windows.Forms.Button btnDashSyncYield;
-    private System.Windows.Forms.Button btnDashSyncEmployee;
-    private System.Windows.Forms.Button btnDashSyncIECycle;
-    private System.Windows.Forms.Button btnDashSyncProcessQty;
-    private System.Windows.Forms.Panel pnlCardYield;
-    private System.Windows.Forms.Label lblCardYieldTitle;
-    private System.Windows.Forms.Label lblCardYieldStatus;
-    private System.Windows.Forms.Panel pnlCardEmployee;
-    private System.Windows.Forms.Label lblCardEmpTitle;
-    private System.Windows.Forms.Label lblCardEmpStatus;
-    private System.Windows.Forms.Panel pnlCardSchedule;
-    private System.Windows.Forms.Label lblCardScheduleTitle;
-    private System.Windows.Forms.Label lblCardScheduleStatus;
-    private System.Windows.Forms.CheckBox chkAutoScheduleDash;
+    // Header & Global Chrome
+    private Panel topHeaderPanel = null!;
+    private Panel headerAccentBar = null!;
+    private Label lblAppTitle = null!;
+    private Label lblAppSubtitle = null!;
+    private Label lblGlobalBadge = null!;
+    private Button btnHeaderTestConn = null!;
+    private Button btnHeaderSyncAll = null!;
+
+    // Tabs
+    private TabControl tabControl = null!;
+    private TabPage tabDashboard = null!;
+    private TabPage tabYield = null!;
+    private TabPage tabEmployee = null!;
+    private TabPage tabIECycleTime = null!;
+    private TabPage tabProcessQuantity = null!;
+    private TabPage tabLiveWip = null!;
+    private TabPage tabWeeklyDemand = null!;
+    private TabPage tabSavingsTracker = null!;
+    private TabPage tabConnections = null!;
+
+    // Dashboard (Control Center) Controls
+    private Button btnSyncAll = null!;
+    private CheckBox chkAutoScheduleDash = null!;
+    private CheckBox chkAutoWipDash = null!;
+    private Label lblDashScheduleSummary = null!;
+
+    private Label lblCardEmpStatus = null!;
+    private Label lblCardMasterStatus = null!;
+    private Label lblCardYieldStatus = null!;
+    private Label lblCardIEStatus = null!;
+    private Label lblCardPQStatus = null!;
+    private Label lblCardWipStatus = null!;
+    private Label lblCardDemandStatus = null!;
+    private Label lblCardSavingsStatus = null!;
+
+    private Button btnDashSyncEmployee = null!;
+    private Button btnDashSyncMaster = null!;
+    private Button btnDashSyncYield = null!;
+    private Button btnDashSyncIECycle = null!;
+    private Button btnDashSyncProcessQty = null!;
+    private Button btnDashSyncLiveWip = null!;
+    private Button btnDashSyncDemand = null!;
+    private Button btnDashSyncSavings = null!;
 
     // Yield Tab Controls
-    private System.Windows.Forms.GroupBox grpSources;
-    private System.Windows.Forms.CheckBox chkMLS;
-    private System.Windows.Forms.CheckBox chkOptic;
-    private System.Windows.Forms.CheckBox chkAIS;
-    private System.Windows.Forms.GroupBox grpDate;
-    private System.Windows.Forms.RadioButton rbToday;
-    private System.Windows.Forms.RadioButton rbYesterday;
-    private System.Windows.Forms.RadioButton rbLast7Days;
-    private System.Windows.Forms.RadioButton rbLast30Days;
-    private System.Windows.Forms.RadioButton rbAllTime;
-    private System.Windows.Forms.RadioButton rbCustom;
-    private System.Windows.Forms.DateTimePicker dtpFrom;
-    private System.Windows.Forms.DateTimePicker dtpTo;
-    private System.Windows.Forms.Label lblTo;
-    private System.Windows.Forms.Button btnSyncYield;
-    private System.Windows.Forms.Button btnVerifyYieldTable;
+    private CheckBox chkMLS = null!;
+    private CheckBox chkOptic = null!;
+    private CheckBox chkAIS = null!;
+    private RadioButton rbToday = null!;
+    private RadioButton rbYesterday = null!;
+    private RadioButton rbLast7Days = null!;
+    private RadioButton rbLast30Days = null!;
+    private RadioButton rbAllTime = null!;
+    private RadioButton rbCustom = null!;
+    private DateTimePicker dtpFrom = null!;
+    private DateTimePicker dtpTo = null!;
+    private Button btnSyncYield = null!;
+    private Button btnVerifyYieldTable = null!;
 
     // Employee Tab Controls
-    private System.Windows.Forms.GroupBox grpEmpSource;
-    private System.Windows.Forms.Label lblEmpSourceInfo;
-    private System.Windows.Forms.Label lblEmpTargetInfo;
-    private System.Windows.Forms.Button btnSyncEmployee;
-    private System.Windows.Forms.Label lblEmpNote;
+    private Button btnSyncEmployee = null!;
+    private Button btnVerifyEmpTable = null!;
 
-    // IE Cycle Time Tab Controls
-    private System.Windows.Forms.GroupBox grpSourcesIE;
-    private System.Windows.Forms.CheckBox chkMlsIE;
-    private System.Windows.Forms.CheckBox chkOpticIE;
-    private System.Windows.Forms.CheckBox chkAisIE;
-    private System.Windows.Forms.GroupBox grpInfoIE;
-    private System.Windows.Forms.Label lblInfoIE;
-    private System.Windows.Forms.Button btnSyncIECycle;
-    private System.Windows.Forms.Button btnVerifyIECycleTable;
+    // IE Cycle & Master Tab Controls
+    private CheckBox chkMlsIE = null!;
+    private CheckBox chkOpticIE = null!;
+    private CheckBox chkAisIE = null!;
+    private Button btnSyncMasterOnly = null!;
+    private Button btnSyncIECycle = null!;
+    private Button btnVerifyIECycleTable = null!;
 
     // Process Quantity Tab Controls
-    private System.Windows.Forms.GroupBox grpSourcesPQ;
-    private System.Windows.Forms.CheckBox chkMlsPQ;
-    private System.Windows.Forms.CheckBox chkOpticPQ;
-    private System.Windows.Forms.CheckBox chkAisPQ;
-    private System.Windows.Forms.GroupBox grpDatePQ;
-    private System.Windows.Forms.RadioButton rbTodayPQ;
-    private System.Windows.Forms.RadioButton rbYesterdayPQ;
-    private System.Windows.Forms.RadioButton rbLast7DaysPQ;
-    private System.Windows.Forms.RadioButton rbLast30DaysPQ;
-    private System.Windows.Forms.RadioButton rbAllTimePQ;
-    private System.Windows.Forms.RadioButton rbCustomPQ;
-    private System.Windows.Forms.DateTimePicker dtpFromPQ;
-    private System.Windows.Forms.DateTimePicker dtpToPQ;
-    private System.Windows.Forms.Label lblToPQ;
-    private System.Windows.Forms.Button btnSyncProcessQty;
-    private System.Windows.Forms.Button btnVerifyProcessQtyTable;
+    private CheckBox chkMlsPQ = null!;
+    private CheckBox chkOpticPQ = null!;
+    private CheckBox chkAisPQ = null!;
+    private RadioButton rbTodayPQ = null!;
+    private RadioButton rbYesterdayPQ = null!;
+    private RadioButton rbLast7DaysPQ = null!;
+    private RadioButton rbLast30DaysPQ = null!;
+    private RadioButton rbAllTimePQ = null!;
+    private RadioButton rbCustomPQ = null!;
+    private DateTimePicker dtpFromPQ = null!;
+    private DateTimePicker dtpToPQ = null!;
+    private Button btnSyncProcessQty = null!;
+    private Button btnVerifyProcessQtyTable = null!;
 
-    // Connections Tab Controls
-    private System.Windows.Forms.Button btnTestConnections;
-    private System.Windows.Forms.GroupBox grpConnectionInfo;
-    private System.Windows.Forms.Label lblConnDest;
-    private System.Windows.Forms.Label lblConnMLS;
-    private System.Windows.Forms.Label lblConnOptic;
-    private System.Windows.Forms.Label lblConnAIS;
-    private System.Windows.Forms.Label lblConnHR;
-    private System.Windows.Forms.GroupBox grpScheduleSettings;
-    private System.Windows.Forms.Label lblScheduleTime;
-    private System.Windows.Forms.NumericUpDown nudHour;
-    private System.Windows.Forms.NumericUpDown nudMinute;
-    private System.Windows.Forms.CheckBox chkScheduleEnabled;
+    // Live WIP Tab Controls
+    private CheckBox chkMlsWip = null!;
+    private CheckBox chkOpticWip = null!;
+    private CheckBox chkAisWip = null!;
+    private CheckBox chkLiveWipAuto = null!;
+    private NumericUpDown nudLiveWipInterval = null!;
+    private Label lblLiveWipStatus = null!;
+    private Button btnSyncLiveWip = null!;
+    private Button btnVerifyLiveWipTable = null!;
 
-    // Bottom Log Panel
-    private System.Windows.Forms.Panel bottomPanel;
-    private System.Windows.Forms.Panel logHeaderPanel;
-    private System.Windows.Forms.Label lblLogHeader;
-    private System.Windows.Forms.Button btnClearLog;
-    private System.Windows.Forms.Button btnCopyLog;
-    private System.Windows.Forms.Button btnSaveLog;
-    private System.Windows.Forms.TextBox txtLog;
-    private System.Windows.Forms.StatusStrip statusStrip;
-    private System.Windows.Forms.ToolStripStatusLabel statusLabel;
+    // Weekly Demand Tab Controls
+    private TextBox txtZv28Folder = null!;
+    private Label lblZv28DetectedFile = null!;
+    private Button btnBrowseZv28Folder = null!;
+    private Button btnBrowseZv28File = null!;
+    private Button btnSyncWeeklyDemand = null!;
+    private Button btnVerifyWeeklyDemandTable = null!;
+
+    // AMCI Savings Tracker Tab Controls
+    private TextBox txtSavingsRootFolder = null!;
+    private Button btnBrowseSavingsFolder = null!;
+    private Button btnAutoDetectSavings = null!;
+    private Button btnScanSavingsFiles = null!;
+    private ComboBox cboSavingsMonthlyFiles = null!;
+    private Button btnPickSavingsFile = null!;
+    private Label lblSavingsDetectedInfo = null!;
+    private TextBox txtSavingsSharePointUrl = null!;
+    private Button btnSyncSavingsExcel = null!;
+    private Button btnSyncSavingsUrl = null!;
+    private Button btnSaveSavingsConfig = null!;
+    private Button btnVerifySavingsTables = null!;
+
+    // Connections & Schedule Tab Controls
+    private Button btnTestConnections = null!;
+    private Button btnSaveSettings = null!;
+    private CheckBox chkScheduleEnabled = null!;
+    private NumericUpDown nudHour = null!;
+    private NumericUpDown nudMinute = null!;
+
+    // Bottom Console Log & Status Bar
+    private Panel bottomPanel = null!;
+    private TextBox txtLog = null!;
+    private Button btnClearLog = null!;
+    private Button btnCopyLog = null!;
+    private Button btnSaveLog = null!;
+    private StatusStrip statusStrip = null!;
+    private ToolStripStatusLabel statusLabel = null!;
+    private ToolStripProgressBar statusProgressBar = null!;
 
     private void InitializeComponent()
     {
-        this.components = new System.ComponentModel.Container();
-        this.topHeaderPanel = new System.Windows.Forms.Panel();
-        this.lblAppTitle = new System.Windows.Forms.Label();
-        this.lblAppSubtitle = new System.Windows.Forms.Label();
-        this.tabControl = new System.Windows.Forms.TabControl();
-        this.tabDashboard = new System.Windows.Forms.TabPage();
-        this.tabYield = new System.Windows.Forms.TabPage();
-        this.tabEmployee = new System.Windows.Forms.TabPage();
-        this.tabIECycleTime = new System.Windows.Forms.TabPage();
-        this.tabProcessQuantity = new System.Windows.Forms.TabPage();
-        this.tabConnections = new System.Windows.Forms.TabPage();
-        
-        this.btnSyncAll = new System.Windows.Forms.Button();
-        this.btnDashSyncYield = new System.Windows.Forms.Button();
-        this.btnDashSyncEmployee = new System.Windows.Forms.Button();
-        this.btnDashSyncIECycle = new System.Windows.Forms.Button();
-        this.btnDashSyncProcessQty = new System.Windows.Forms.Button();
-        this.pnlCardYield = new System.Windows.Forms.Panel();
-        this.lblCardYieldTitle = new System.Windows.Forms.Label();
-        this.lblCardYieldStatus = new System.Windows.Forms.Label();
-        this.pnlCardEmployee = new System.Windows.Forms.Panel();
-        this.lblCardEmpTitle = new System.Windows.Forms.Label();
-        this.lblCardEmpStatus = new System.Windows.Forms.Label();
-        this.pnlCardSchedule = new System.Windows.Forms.Panel();
-        this.lblCardScheduleTitle = new System.Windows.Forms.Label();
-        this.lblCardScheduleStatus = new System.Windows.Forms.Label();
-        this.chkAutoScheduleDash = new System.Windows.Forms.CheckBox();
-
-        this.grpSources = new System.Windows.Forms.GroupBox();
-        this.chkMLS = new System.Windows.Forms.CheckBox();
-        this.chkOptic = new System.Windows.Forms.CheckBox();
-        this.chkAIS = new System.Windows.Forms.CheckBox();
-        this.grpDate = new System.Windows.Forms.GroupBox();
-        this.rbToday = new System.Windows.Forms.RadioButton();
-        this.rbYesterday = new System.Windows.Forms.RadioButton();
-        this.rbLast7Days = new System.Windows.Forms.RadioButton();
-        this.rbLast30Days = new System.Windows.Forms.RadioButton();
-        this.rbAllTime = new System.Windows.Forms.RadioButton();
-        this.rbCustom = new System.Windows.Forms.RadioButton();
-        this.dtpFrom = new System.Windows.Forms.DateTimePicker();
-        this.dtpTo = new System.Windows.Forms.DateTimePicker();
-        this.lblTo = new System.Windows.Forms.Label();
-        this.btnSyncYield = new System.Windows.Forms.Button();
-        this.btnVerifyYieldTable = new System.Windows.Forms.Button();
-
-        this.grpEmpSource = new System.Windows.Forms.GroupBox();
-        this.lblEmpSourceInfo = new System.Windows.Forms.Label();
-        this.lblEmpTargetInfo = new System.Windows.Forms.Label();
-        this.btnSyncEmployee = new System.Windows.Forms.Button();
-        this.lblEmpNote = new System.Windows.Forms.Label();
-
-        this.grpSourcesIE = new System.Windows.Forms.GroupBox();
-        this.chkMlsIE = new System.Windows.Forms.CheckBox();
-        this.chkOpticIE = new System.Windows.Forms.CheckBox();
-        this.chkAisIE = new System.Windows.Forms.CheckBox();
-        this.grpInfoIE = new System.Windows.Forms.GroupBox();
-        this.lblInfoIE = new System.Windows.Forms.Label();
-        this.btnSyncIECycle = new System.Windows.Forms.Button();
-        this.btnVerifyIECycleTable = new System.Windows.Forms.Button();
-
-        this.grpSourcesPQ = new System.Windows.Forms.GroupBox();
-        this.chkMlsPQ = new System.Windows.Forms.CheckBox();
-        this.chkOpticPQ = new System.Windows.Forms.CheckBox();
-        this.chkAisPQ = new System.Windows.Forms.CheckBox();
-        this.grpDatePQ = new System.Windows.Forms.GroupBox();
-        this.rbTodayPQ = new System.Windows.Forms.RadioButton();
-        this.rbYesterdayPQ = new System.Windows.Forms.RadioButton();
-        this.rbLast7DaysPQ = new System.Windows.Forms.RadioButton();
-        this.rbLast30DaysPQ = new System.Windows.Forms.RadioButton();
-        this.rbAllTimePQ = new System.Windows.Forms.RadioButton();
-        this.rbCustomPQ = new System.Windows.Forms.RadioButton();
-        this.dtpFromPQ = new System.Windows.Forms.DateTimePicker();
-        this.dtpToPQ = new System.Windows.Forms.DateTimePicker();
-        this.lblToPQ = new System.Windows.Forms.Label();
-        this.btnSyncProcessQty = new System.Windows.Forms.Button();
-        this.btnVerifyProcessQtyTable = new System.Windows.Forms.Button();
-
-        this.btnTestConnections = new System.Windows.Forms.Button();
-        this.grpConnectionInfo = new System.Windows.Forms.GroupBox();
-        this.lblConnDest = new System.Windows.Forms.Label();
-        this.lblConnMLS = new System.Windows.Forms.Label();
-        this.lblConnOptic = new System.Windows.Forms.Label();
-        this.lblConnAIS = new System.Windows.Forms.Label();
-        this.lblConnHR = new System.Windows.Forms.Label();
-        this.grpScheduleSettings = new System.Windows.Forms.GroupBox();
-        this.lblScheduleTime = new System.Windows.Forms.Label();
-        this.nudHour = new System.Windows.Forms.NumericUpDown();
-        this.nudMinute = new System.Windows.Forms.NumericUpDown();
-        this.chkScheduleEnabled = new System.Windows.Forms.CheckBox();
-
-        this.bottomPanel = new System.Windows.Forms.Panel();
-        this.logHeaderPanel = new System.Windows.Forms.Panel();
-        this.lblLogHeader = new System.Windows.Forms.Label();
-        this.btnClearLog = new System.Windows.Forms.Button();
-        this.btnCopyLog = new System.Windows.Forms.Button();
-        this.btnSaveLog = new System.Windows.Forms.Button();
-        this.txtLog = new System.Windows.Forms.TextBox();
-        this.statusStrip = new System.Windows.Forms.StatusStrip();
-        this.statusLabel = new System.Windows.Forms.ToolStripStatusLabel();
-
-        // 
-        // MainForm
-        // 
-        this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
-        this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-        this.ClientSize = new System.Drawing.Size(960, 720);
-        this.MinimumSize = new System.Drawing.Size(860, 640);
-        this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-        this.Text = "CI Data Sync Hub — Unified Synchronization Center";
-        this.BackColor = System.Drawing.Color.FromArgb(244, 246, 249);
-        this.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point);
-
-        // 
-        // topHeaderPanel
-        // 
-        this.topHeaderPanel.Dock = System.Windows.Forms.DockStyle.Top;
-        this.topHeaderPanel.Height = 72;
-        this.topHeaderPanel.BackColor = System.Drawing.Color.FromArgb(24, 34, 46);
-        this.topHeaderPanel.Padding = new System.Windows.Forms.Padding(20, 10, 20, 10);
-        this.topHeaderPanel.Controls.Add(this.lblAppSubtitle);
-        this.topHeaderPanel.Controls.Add(this.lblAppTitle);
-
-        // lblAppTitle
-        this.lblAppTitle.AutoSize = true;
-        this.lblAppTitle.Font = new System.Drawing.Font("Segoe UI", 14F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
-        this.lblAppTitle.ForeColor = System.Drawing.Color.White;
-        this.lblAppTitle.Location = new System.Drawing.Point(18, 12);
-        this.lblAppTitle.Text = "🚀 CI DATA SYNC HUB";
-
-        // lblAppSubtitle
-        this.lblAppSubtitle.AutoSize = true;
-        this.lblAppSubtitle.Font = new System.Drawing.Font("Segoe UI", 8.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point);
-        this.lblAppSubtitle.ForeColor = System.Drawing.Color.FromArgb(170, 185, 205);
-        this.lblAppSubtitle.Location = new System.Drawing.Point(20, 40);
-        this.lblAppSubtitle.Text = "Excelitas CI Hub — Unified Synchronization Center (Yield, Employees, Cycle Time & Process Quantity)";
-
-        // 
-        // tabControl
-        // 
-        this.tabControl.Dock = System.Windows.Forms.DockStyle.Top;
-        this.tabControl.Height = 270;
-        this.tabControl.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point);
-        this.tabControl.Padding = new System.Drawing.Point(14, 6);
-        this.tabControl.Controls.Add(this.tabDashboard);
-        this.tabControl.Controls.Add(this.tabYield);
-        this.tabControl.Controls.Add(this.tabEmployee);
-        this.tabControl.Controls.Add(this.tabIECycleTime);
-        this.tabControl.Controls.Add(this.tabProcessQuantity);
-        this.tabControl.Controls.Add(this.tabConnections);
-
-        // ==========================================
-        // TAB 1: DASHBOARD
-        // ==========================================
-        this.tabDashboard.Text = "  ⚡ Quick Sync & Dashboard  ";
-        this.tabDashboard.BackColor = System.Drawing.Color.FromArgb(248, 249, 251);
-        this.tabDashboard.Padding = new System.Windows.Forms.Padding(15);
-
-        // Card 1: Yield
-        this.pnlCardYield.Location = new System.Drawing.Point(18, 18);
-        this.pnlCardYield.Size = new System.Drawing.Size(280, 80);
-        this.pnlCardYield.BackColor = System.Drawing.Color.White;
-        this.pnlCardYield.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-        this.lblCardYieldTitle.Text = "DAILY YIELD (MLS/OPTIC/AIS)";
-        this.lblCardYieldTitle.Font = new System.Drawing.Font("Segoe UI", 8.5F, System.Drawing.FontStyle.Bold);
-        this.lblCardYieldTitle.ForeColor = System.Drawing.Color.FromArgb(52, 73, 94);
-        this.lblCardYieldTitle.Location = new System.Drawing.Point(12, 10);
-        this.lblCardYieldTitle.AutoSize = true;
-        this.lblCardYieldStatus.Text = "Status: Ready (Target: CI_Yield)";
-        this.lblCardYieldStatus.Font = new System.Drawing.Font("Segoe UI", 8F);
-        this.lblCardYieldStatus.ForeColor = System.Drawing.Color.FromArgb(39, 174, 96);
-        this.lblCardYieldStatus.Location = new System.Drawing.Point(12, 38);
-        this.lblCardYieldStatus.AutoSize = true;
-        this.pnlCardYield.Controls.Add(this.lblCardYieldTitle);
-        this.pnlCardYield.Controls.Add(this.lblCardYieldStatus);
-
-        // Card 2: Employee
-        this.pnlCardEmployee.Location = new System.Drawing.Point(315, 18);
-        this.pnlCardEmployee.Size = new System.Drawing.Size(280, 80);
-        this.pnlCardEmployee.BackColor = System.Drawing.Color.White;
-        this.pnlCardEmployee.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-        this.lblCardEmpTitle.Text = "EMPLOYEE MASTER (BTMTime)";
-        this.lblCardEmpTitle.Font = new System.Drawing.Font("Segoe UI", 8.5F, System.Drawing.FontStyle.Bold);
-        this.lblCardEmpTitle.ForeColor = System.Drawing.Color.FromArgb(52, 73, 94);
-        this.lblCardEmpTitle.Location = new System.Drawing.Point(12, 10);
-        this.lblCardEmpTitle.AutoSize = true;
-        this.lblCardEmpStatus.Text = "Status: Ready (Target: CI_Employee)";
-        this.lblCardEmpStatus.Font = new System.Drawing.Font("Segoe UI", 8F);
-        this.lblCardEmpStatus.ForeColor = System.Drawing.Color.FromArgb(39, 174, 96);
-        this.lblCardEmpStatus.Location = new System.Drawing.Point(12, 38);
-        this.lblCardEmpStatus.AutoSize = true;
-        this.pnlCardEmployee.Controls.Add(this.lblCardEmpTitle);
-        this.pnlCardEmployee.Controls.Add(this.lblCardEmpStatus);
-
-        // Card 3: Scheduler
-        this.pnlCardSchedule.Location = new System.Drawing.Point(612, 18);
-        this.pnlCardSchedule.Size = new System.Drawing.Size(300, 80);
-        this.pnlCardSchedule.BackColor = System.Drawing.Color.White;
-        this.pnlCardSchedule.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-        this.lblCardScheduleTitle.Text = "DAILY AUTO-SCHEDULE";
-        this.lblCardScheduleTitle.Font = new System.Drawing.Font("Segoe UI", 8.5F, System.Drawing.FontStyle.Bold);
-        this.lblCardScheduleTitle.ForeColor = System.Drawing.Color.FromArgb(52, 73, 94);
-        this.lblCardScheduleTitle.Location = new System.Drawing.Point(12, 10);
-        this.lblCardScheduleTitle.AutoSize = true;
-        this.lblCardScheduleStatus.Text = "Daily at 06:00 AM (Background)";
-        this.lblCardScheduleStatus.Font = new System.Drawing.Font("Segoe UI", 8F);
-        this.lblCardScheduleStatus.ForeColor = System.Drawing.Color.FromArgb(41, 128, 185);
-        this.lblCardScheduleStatus.Location = new System.Drawing.Point(12, 38);
-        this.lblCardScheduleStatus.AutoSize = true;
-        this.chkAutoScheduleDash.Text = "Enabled";
-        this.chkAutoScheduleDash.Checked = true;
-        this.chkAutoScheduleDash.Location = new System.Drawing.Point(215, 35);
-        this.chkAutoScheduleDash.AutoSize = true;
-        this.chkAutoScheduleDash.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.pnlCardSchedule.Controls.Add(this.lblCardScheduleTitle);
-        this.pnlCardSchedule.Controls.Add(this.lblCardScheduleStatus);
-        this.pnlCardSchedule.Controls.Add(this.chkAutoScheduleDash);
-
-        // Main Action Button: SYNC ALL
-        this.btnSyncAll.Location = new System.Drawing.Point(18, 115);
-        this.btnSyncAll.Size = new System.Drawing.Size(260, 52);
-        this.btnSyncAll.BackColor = System.Drawing.Color.FromArgb(39, 174, 96);
-        this.btnSyncAll.ForeColor = System.Drawing.Color.White;
-        this.btnSyncAll.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-        this.btnSyncAll.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnSyncAll.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnSyncAll.Text = "🚀 ONE-CLICK SYNC ALL\n(Yield, Emp, Cycle & QtyIn)";
-
-        // Selective Buttons
-        this.btnDashSyncYield.Location = new System.Drawing.Point(290, 115);
-        this.btnDashSyncYield.Size = new System.Drawing.Size(140, 52);
-        this.btnDashSyncYield.BackColor = System.Drawing.Color.FromArgb(41, 128, 185);
-        this.btnDashSyncYield.ForeColor = System.Drawing.Color.White;
-        this.btnDashSyncYield.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-        this.btnDashSyncYield.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnDashSyncYield.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnDashSyncYield.Text = "📊 Sync Yield";
-
-        this.btnDashSyncEmployee.Location = new System.Drawing.Point(440, 115);
-        this.btnDashSyncEmployee.Size = new System.Drawing.Size(145, 52);
-        this.btnDashSyncEmployee.BackColor = System.Drawing.Color.FromArgb(142, 68, 173);
-        this.btnDashSyncEmployee.ForeColor = System.Drawing.Color.White;
-        this.btnDashSyncEmployee.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-        this.btnDashSyncEmployee.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnDashSyncEmployee.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnDashSyncEmployee.Text = "👥 Sync Employees";
-
-        this.btnDashSyncIECycle.Location = new System.Drawing.Point(595, 115);
-        this.btnDashSyncIECycle.Size = new System.Drawing.Size(145, 52);
-        this.btnDashSyncIECycle.BackColor = System.Drawing.Color.FromArgb(211, 84, 0);
-        this.btnDashSyncIECycle.ForeColor = System.Drawing.Color.White;
-        this.btnDashSyncIECycle.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-        this.btnDashSyncIECycle.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnDashSyncIECycle.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnDashSyncIECycle.Text = "⏱️ Sync Cycle Time";
-
-        this.btnDashSyncProcessQty.Location = new System.Drawing.Point(750, 115);
-        this.btnDashSyncProcessQty.Size = new System.Drawing.Size(165, 52);
-        this.btnDashSyncProcessQty.BackColor = System.Drawing.Color.FromArgb(16, 185, 129);
-        this.btnDashSyncProcessQty.ForeColor = System.Drawing.Color.White;
-        this.btnDashSyncProcessQty.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-        this.btnDashSyncProcessQty.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnDashSyncProcessQty.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnDashSyncProcessQty.Text = "⚙️ Sync Machine Qty";
-
-        this.tabDashboard.Controls.Add(this.pnlCardYield);
-        this.tabDashboard.Controls.Add(this.pnlCardEmployee);
-        this.tabDashboard.Controls.Add(this.pnlCardSchedule);
-        this.tabDashboard.Controls.Add(this.btnSyncAll);
-        this.tabDashboard.Controls.Add(this.btnDashSyncYield);
-        this.tabDashboard.Controls.Add(this.btnDashSyncEmployee);
-        this.tabDashboard.Controls.Add(this.btnDashSyncIECycle);
-        this.tabDashboard.Controls.Add(this.btnDashSyncProcessQty);
-
-        // ==========================================
-        // TAB 2: YIELD SYNC
-        // ==========================================
-        this.tabYield.Text = "  📊 Daily Yield Sync  ";
-        this.tabYield.BackColor = System.Drawing.Color.FromArgb(248, 249, 251);
-        this.tabYield.Padding = new System.Windows.Forms.Padding(15);
-
-        // grpSources
-        this.grpSources.Location = new System.Drawing.Point(18, 12);
-        this.grpSources.Size = new System.Drawing.Size(420, 100);
-        this.grpSources.Text = "Source Databases (Divisions)";
-        this.grpSources.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.chkMLS.Text = "MLS (Lighting) - ETCBTMA03\\DIGITMONT.digimon_lighting";
-        this.chkMLS.Location = new System.Drawing.Point(15, 22);
-        this.chkMLS.Size = new System.Drawing.Size(390, 22);
-        this.chkMLS.Checked = true;
-        this.chkMLS.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.chkOptic.Text = "OPTIC / VISION - ETCBTMA03\\DIGITMONT.digimon_vision";
-        this.chkOptic.Location = new System.Drawing.Point(15, 46);
-        this.chkOptic.Size = new System.Drawing.Size(390, 22);
-        this.chkOptic.Checked = true;
-        this.chkOptic.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.chkAIS.Text = "AIS (Detection) - ETCBTMSQL01\\DIGITMONT.dbDigitmontDetection";
-        this.chkAIS.Location = new System.Drawing.Point(15, 70);
-        this.chkAIS.Size = new System.Drawing.Size(390, 22);
-        this.chkAIS.Checked = true;
-        this.chkAIS.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.grpSources.Controls.Add(this.chkMLS);
-        this.grpSources.Controls.Add(this.chkOptic);
-        this.grpSources.Controls.Add(this.chkAIS);
-
-        // grpDate
-        this.grpDate.Location = new System.Drawing.Point(455, 12);
-        this.grpDate.Size = new System.Drawing.Size(460, 100);
-        this.grpDate.Text = "Date Filter Range";
-        this.grpDate.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.rbToday.Text = "Today";
-        this.rbToday.Location = new System.Drawing.Point(15, 22);
-        this.rbToday.Size = new System.Drawing.Size(70, 20);
-        this.rbToday.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbYesterday.Text = "Yesterday";
-        this.rbYesterday.Location = new System.Drawing.Point(95, 22);
-        this.rbYesterday.Size = new System.Drawing.Size(85, 20);
-        this.rbYesterday.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbLast7Days.Text = "Last 7 Days (Default)";
-        this.rbLast7Days.Location = new System.Drawing.Point(190, 22);
-        this.rbLast7Days.Size = new System.Drawing.Size(140, 20);
-        this.rbLast7Days.Checked = true;
-        this.rbLast7Days.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbLast30Days.Text = "Last 30 Days";
-        this.rbLast30Days.Location = new System.Drawing.Point(340, 22);
-        this.rbLast30Days.Size = new System.Drawing.Size(100, 20);
-        this.rbLast30Days.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbAllTime.Text = "All Historical";
-        this.rbAllTime.Location = new System.Drawing.Point(15, 50);
-        this.rbAllTime.Size = new System.Drawing.Size(100, 20);
-        this.rbAllTime.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbCustom.Text = "Custom:";
-        this.rbCustom.Location = new System.Drawing.Point(125, 50);
-        this.rbCustom.Size = new System.Drawing.Size(70, 20);
-        this.rbCustom.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.dtpFrom.Location = new System.Drawing.Point(200, 48);
-        this.dtpFrom.Size = new System.Drawing.Size(105, 23);
-        this.dtpFrom.Format = System.Windows.Forms.DateTimePickerFormat.Short;
-        this.dtpFrom.Enabled = false;
-        this.lblTo.Text = "to";
-        this.lblTo.Location = new System.Drawing.Point(312, 51);
-        this.lblTo.Size = new System.Drawing.Size(20, 20);
-        this.dtpTo.Location = new System.Drawing.Point(335, 48);
-        this.dtpTo.Size = new System.Drawing.Size(105, 23);
-        this.dtpTo.Format = System.Windows.Forms.DateTimePickerFormat.Short;
-        this.dtpTo.Enabled = false;
-        this.grpDate.Controls.Add(this.rbToday);
-        this.grpDate.Controls.Add(this.rbYesterday);
-        this.grpDate.Controls.Add(this.rbLast7Days);
-        this.grpDate.Controls.Add(this.rbLast30Days);
-        this.grpDate.Controls.Add(this.rbAllTime);
-        this.grpDate.Controls.Add(this.rbCustom);
-        this.grpDate.Controls.Add(this.dtpFrom);
-        this.grpDate.Controls.Add(this.lblTo);
-        this.grpDate.Controls.Add(this.dtpTo);
-
-        // Buttons Yield
-        this.btnSyncYield.Location = new System.Drawing.Point(18, 125);
-        this.btnSyncYield.Size = new System.Drawing.Size(420, 46);
-        this.btnSyncYield.BackColor = System.Drawing.Color.FromArgb(41, 128, 185);
-        this.btnSyncYield.ForeColor = System.Drawing.Color.White;
-        this.btnSyncYield.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
-        this.btnSyncYield.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnSyncYield.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnSyncYield.Text = "📊 START YIELD SYNCHRONIZATION";
-
-        this.btnVerifyYieldTable.Location = new System.Drawing.Point(455, 125);
-        this.btnVerifyYieldTable.Size = new System.Drawing.Size(460, 46);
-        this.btnVerifyYieldTable.BackColor = System.Drawing.Color.FromArgb(52, 73, 94);
-        this.btnVerifyYieldTable.ForeColor = System.Drawing.Color.White;
-        this.btnVerifyYieldTable.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-        this.btnVerifyYieldTable.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnVerifyYieldTable.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnVerifyYieldTable.Text = "🔍 Verify Target Table [dbo].[CI_Yield]";
-
-        this.tabYield.Controls.Add(this.grpSources);
-        this.tabYield.Controls.Add(this.grpDate);
-        this.tabYield.Controls.Add(this.btnSyncYield);
-        this.tabYield.Controls.Add(this.btnVerifyYieldTable);
-
-        // ==========================================
-        // TAB 3: EMPLOYEE SYNC
-        // ==========================================
-        this.tabEmployee.Text = "  👥 Employee Sync  ";
-        this.tabEmployee.BackColor = System.Drawing.Color.FromArgb(248, 249, 251);
-        this.tabEmployee.Padding = new System.Windows.Forms.Padding(15);
-
-        this.grpEmpSource.Location = new System.Drawing.Point(18, 12);
-        this.grpEmpSource.Size = new System.Drawing.Size(897, 100);
-        this.grpEmpSource.Text = "BTMTime Employee Master Information";
-        this.grpEmpSource.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.lblEmpSourceInfo.Text = "Source: ETCRESSQL02 -> Database: BTMTime (Active employees where TERMINATION_STATUS is NULL)";
-        this.lblEmpSourceInfo.Location = new System.Drawing.Point(15, 25);
-        this.lblEmpSourceInfo.AutoSize = true;
-        this.lblEmpSourceInfo.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.lblEmpTargetInfo.Text = "Target: BTMSQL01\\DIGITMONT_DEV -> Database: CI_LSS -> Table: [dbo].[CI_Employee]";
-        this.lblEmpTargetInfo.Location = new System.Drawing.Point(15, 48);
-        this.lblEmpTargetInfo.AutoSize = true;
-        this.lblEmpTargetInfo.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.lblEmpNote.Text = "Transfer Method: Truncate destination & fast SqlBulkCopy with section & department mapping.";
-        this.lblEmpNote.Location = new System.Drawing.Point(15, 71);
-        this.lblEmpNote.AutoSize = true;
-        this.lblEmpNote.ForeColor = System.Drawing.Color.FromArgb(120, 140, 160);
-        this.lblEmpNote.Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Italic);
-        this.grpEmpSource.Controls.Add(this.lblEmpSourceInfo);
-        this.grpEmpSource.Controls.Add(this.lblEmpTargetInfo);
-        this.grpEmpSource.Controls.Add(this.lblEmpNote);
-
-        this.btnSyncEmployee.Location = new System.Drawing.Point(18, 125);
-        this.btnSyncEmployee.Size = new System.Drawing.Size(897, 46);
-        this.btnSyncEmployee.BackColor = System.Drawing.Color.FromArgb(142, 68, 173);
-        this.btnSyncEmployee.ForeColor = System.Drawing.Color.White;
-        this.btnSyncEmployee.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
-        this.btnSyncEmployee.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnSyncEmployee.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnSyncEmployee.Text = "👥 START EMPLOYEE MASTER SYNCHRONIZATION";
-
-        this.tabEmployee.Controls.Add(this.grpEmpSource);
-        this.tabEmployee.Controls.Add(this.btnSyncEmployee);
-
-        // ==========================================
-        // TAB 4: IE CYCLE TIME SYNC
-        // ==========================================
-        this.tabIECycleTime.Text = "  ⏱️ IE Cycle Time Sync  ";
-        this.tabIECycleTime.BackColor = System.Drawing.Color.FromArgb(248, 249, 251);
-        this.tabIECycleTime.Padding = new System.Windows.Forms.Padding(15);
-
-        // grpSourcesIE
-        this.grpSourcesIE.Location = new System.Drawing.Point(18, 12);
-        this.grpSourcesIE.Size = new System.Drawing.Size(430, 100);
-        this.grpSourcesIE.Text = "Source Databases (dmIECycleTime_Header)";
-        this.grpSourcesIE.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.chkMlsIE.Text = "MLS (Lighting) - ETCBTMA03\\DIGITMONT.digimon_lighting";
-        this.chkMlsIE.Location = new System.Drawing.Point(15, 22);
-        this.chkMlsIE.Size = new System.Drawing.Size(400, 22);
-        this.chkMlsIE.Checked = true;
-        this.chkMlsIE.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.chkOpticIE.Text = "OPTIC / VISION - ETCBTMA03\\DIGITMONT.digimon_vision";
-        this.chkOpticIE.Location = new System.Drawing.Point(15, 46);
-        this.chkOpticIE.Size = new System.Drawing.Size(400, 22);
-        this.chkOpticIE.Checked = true;
-        this.chkOpticIE.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.chkAisIE.Text = "AIS (Detection) - ETCBTMSQL01\\DIGITMONT.dbDigitmontDetection";
-        this.chkAisIE.Location = new System.Drawing.Point(15, 70);
-        this.chkAisIE.Size = new System.Drawing.Size(400, 22);
-        this.chkAisIE.Checked = true;
-        this.chkAisIE.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.grpSourcesIE.Controls.Add(this.chkMlsIE);
-        this.grpSourcesIE.Controls.Add(this.chkOpticIE);
-        this.grpSourcesIE.Controls.Add(this.chkAisIE);
-
-        // grpInfoIE
-        this.grpInfoIE.Location = new System.Drawing.Point(460, 12);
-        this.grpInfoIE.Size = new System.Drawing.Size(455, 100);
-        this.grpInfoIE.Text = "Target Mapping & UPH Information";
-        this.grpInfoIE.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.lblInfoIE.Location = new System.Drawing.Point(15, 22);
-        this.lblInfoIE.Size = new System.Drawing.Size(425, 70);
-        this.lblInfoIE.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.lblInfoIE.ForeColor = System.Drawing.Color.FromArgb(70, 80, 95);
-        this.lblInfoIE.Text = "Extracts dmIECycleTime_Header (MachCode, DeviceCode, ProcCode, UPH, MachineTime, LaborTime, Capacity) and performs an idempotent upsert into CI_LSS.dbo.CI_IECycleTime_Header.";
-        this.grpInfoIE.Controls.Add(this.lblInfoIE);
-
-        // Action Buttons
-        this.btnSyncIECycle.Location = new System.Drawing.Point(18, 125);
-        this.btnSyncIECycle.Size = new System.Drawing.Size(540, 46);
-        this.btnSyncIECycle.BackColor = System.Drawing.Color.FromArgb(211, 84, 0);
-        this.btnSyncIECycle.ForeColor = System.Drawing.Color.White;
-        this.btnSyncIECycle.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
-        this.btnSyncIECycle.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnSyncIECycle.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnSyncIECycle.Text = "⏱️ START IE CYCLE TIME SYNCHRONIZATION";
-
-        this.btnVerifyIECycleTable.Location = new System.Drawing.Point(575, 125);
-        this.btnVerifyIECycleTable.Size = new System.Drawing.Size(340, 46);
-        this.btnVerifyIECycleTable.BackColor = System.Drawing.Color.FromArgb(243, 156, 18);
-        this.btnVerifyIECycleTable.ForeColor = System.Drawing.Color.White;
-        this.btnVerifyIECycleTable.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.btnVerifyIECycleTable.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnVerifyIECycleTable.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnVerifyIECycleTable.Text = "🔍 Verify Destination Table (CI_IECycleTime_Header)";
-
-        this.tabIECycleTime.Controls.Add(this.grpSourcesIE);
-        this.tabIECycleTime.Controls.Add(this.grpInfoIE);
-        this.tabIECycleTime.Controls.Add(this.btnSyncIECycle);
-        this.tabIECycleTime.Controls.Add(this.btnVerifyIECycleTable);
-
-        // ==========================================
-        // TAB 5: PROCESS QUANTITY (MACHINE QTYIN)
-        // ==========================================
-        this.tabProcessQuantity.Text = "  ⚙️ Process Quantity (Mach QtyIn)  ";
-        this.tabProcessQuantity.BackColor = System.Drawing.Color.FromArgb(248, 249, 251);
-        this.tabProcessQuantity.Padding = new System.Windows.Forms.Padding(15);
-
-        // grpSourcesPQ
-        this.grpSourcesPQ.Location = new System.Drawing.Point(18, 12);
-        this.grpSourcesPQ.Size = new System.Drawing.Size(420, 100);
-        this.grpSourcesPQ.Text = "Source Databases (dmPChart: MachCode & QtyIn)";
-        this.grpSourcesPQ.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.chkMlsPQ.Text = "MLS (Lighting) - ETCBTMA03\\DIGITMONT.digimon_lighting";
-        this.chkMlsPQ.Location = new System.Drawing.Point(15, 22);
-        this.chkMlsPQ.Size = new System.Drawing.Size(390, 22);
-        this.chkMlsPQ.Checked = true;
-        this.chkMlsPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.chkOpticPQ.Text = "OPTIC / VISION - ETCBTMA03\\DIGITMONT.digimon_vision";
-        this.chkOpticPQ.Location = new System.Drawing.Point(15, 46);
-        this.chkOpticPQ.Size = new System.Drawing.Size(390, 22);
-        this.chkOpticPQ.Checked = true;
-        this.chkOpticPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.chkAisPQ.Text = "AIS (Detection) - ETCBTMSQL01\\DIGITMONT.dbDigitmontDetection";
-        this.chkAisPQ.Location = new System.Drawing.Point(15, 70);
-        this.chkAisPQ.Size = new System.Drawing.Size(390, 22);
-        this.chkAisPQ.Checked = true;
-        this.chkAisPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.grpSourcesPQ.Controls.Add(this.chkMlsPQ);
-        this.grpSourcesPQ.Controls.Add(this.chkOpticPQ);
-        this.grpSourcesPQ.Controls.Add(this.chkAisPQ);
-
-        // grpDatePQ
-        this.grpDatePQ.Location = new System.Drawing.Point(455, 12);
-        this.grpDatePQ.Size = new System.Drawing.Size(460, 100);
-        this.grpDatePQ.Text = "Production Date Window";
-        this.grpDatePQ.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        this.rbTodayPQ.Text = "Today";
-        this.rbTodayPQ.Location = new System.Drawing.Point(15, 22);
-        this.rbTodayPQ.Size = new System.Drawing.Size(70, 20);
-        this.rbTodayPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbYesterdayPQ.Text = "Yesterday";
-        this.rbYesterdayPQ.Location = new System.Drawing.Point(95, 22);
-        this.rbYesterdayPQ.Size = new System.Drawing.Size(85, 20);
-        this.rbYesterdayPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbLast7DaysPQ.Text = "Last 7 Days (Default)";
-        this.rbLast7DaysPQ.Location = new System.Drawing.Point(190, 22);
-        this.rbLast7DaysPQ.Size = new System.Drawing.Size(140, 20);
-        this.rbLast7DaysPQ.Checked = true;
-        this.rbLast7DaysPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbLast30DaysPQ.Text = "Last 30 Days";
-        this.rbLast30DaysPQ.Location = new System.Drawing.Point(340, 22);
-        this.rbLast30DaysPQ.Size = new System.Drawing.Size(100, 20);
-        this.rbLast30DaysPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbAllTimePQ.Text = "All Historical";
-        this.rbAllTimePQ.Location = new System.Drawing.Point(15, 50);
-        this.rbAllTimePQ.Size = new System.Drawing.Size(100, 20);
-        this.rbAllTimePQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.rbCustomPQ.Text = "Custom:";
-        this.rbCustomPQ.Location = new System.Drawing.Point(125, 50);
-        this.rbCustomPQ.Size = new System.Drawing.Size(70, 20);
-        this.rbCustomPQ.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-        this.dtpFromPQ.Location = new System.Drawing.Point(200, 48);
-        this.dtpFromPQ.Size = new System.Drawing.Size(105, 23);
-        this.dtpFromPQ.Format = System.Windows.Forms.DateTimePickerFormat.Short;
-        this.dtpFromPQ.Enabled = false;
-        this.lblToPQ.Text = "to";
-        this.lblToPQ.Location = new System.Drawing.Point(312, 51);
-        this.lblToPQ.Size = new System.Drawing.Size(20, 20);
-        this.dtpToPQ.Location = new System.Drawing.Point(335, 48);
-        this.dtpToPQ.Size = new System.Drawing.Size(105, 23);
-        this.dtpToPQ.Format = System.Windows.Forms.DateTimePickerFormat.Short;
-        this.dtpToPQ.Enabled = false;
-        this.grpDatePQ.Controls.Add(this.rbTodayPQ);
-        this.grpDatePQ.Controls.Add(this.rbYesterdayPQ);
-        this.grpDatePQ.Controls.Add(this.rbLast7DaysPQ);
-        this.grpDatePQ.Controls.Add(this.rbLast30DaysPQ);
-        this.grpDatePQ.Controls.Add(this.rbAllTimePQ);
-        this.grpDatePQ.Controls.Add(this.rbCustomPQ);
-        this.grpDatePQ.Controls.Add(this.dtpFromPQ);
-        this.grpDatePQ.Controls.Add(this.lblToPQ);
-        this.grpDatePQ.Controls.Add(this.dtpToPQ);
-
-        // Buttons
-        this.btnSyncProcessQty.Location = new System.Drawing.Point(18, 125);
-        this.btnSyncProcessQty.Size = new System.Drawing.Size(420, 46);
-        this.btnSyncProcessQty.BackColor = System.Drawing.Color.FromArgb(16, 185, 129);
-        this.btnSyncProcessQty.ForeColor = System.Drawing.Color.White;
-        this.btnSyncProcessQty.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
-        this.btnSyncProcessQty.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnSyncProcessQty.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnSyncProcessQty.Text = "⚙️ START PROCESS QUANTITY (QTYIN) SYNC";
-
-        this.btnVerifyProcessQtyTable.Location = new System.Drawing.Point(455, 125);
-        this.btnVerifyProcessQtyTable.Size = new System.Drawing.Size(460, 46);
-        this.btnVerifyProcessQtyTable.BackColor = System.Drawing.Color.FromArgb(52, 73, 94);
-        this.btnVerifyProcessQtyTable.ForeColor = System.Drawing.Color.White;
-        this.btnVerifyProcessQtyTable.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
-        this.btnVerifyProcessQtyTable.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnVerifyProcessQtyTable.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnVerifyProcessQtyTable.Text = "🔍 Verify Target Table [dbo].[ProcessQuantity]";
-
-        this.tabProcessQuantity.Controls.Add(this.grpSourcesPQ);
-        this.tabProcessQuantity.Controls.Add(this.grpDatePQ);
-        this.tabProcessQuantity.Controls.Add(this.btnSyncProcessQty);
-        this.tabProcessQuantity.Controls.Add(this.btnVerifyProcessQtyTable);
-
-        // ==========================================
-        // TAB 6: CONNECTIONS & SETTINGS
-        // ==========================================
-        this.tabConnections.Text = "  🔌 Diagnostics & Settings  ";
-        this.tabConnections.BackColor = System.Drawing.Color.FromArgb(248, 249, 251);
-        this.tabConnections.Padding = new System.Windows.Forms.Padding(15);
-
-        this.grpConnectionInfo.Location = new System.Drawing.Point(18, 12);
-        this.grpConnectionInfo.Size = new System.Drawing.Size(560, 165);
-        this.grpConnectionInfo.Text = "Configured Server Endpoints (from appsettings.json)";
-        this.grpConnectionInfo.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-        
-        this.lblConnDest.Text = "1. Destination CI_LSS: BTMSQL01\\DIGITMONT_DEV (CI_Hub_User)";
-        this.lblConnDest.Location = new System.Drawing.Point(15, 25);
-        this.lblConnDest.AutoSize = true;
-        this.lblConnDest.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-
-        this.lblConnMLS.Text = "2. Source MLS: ETCBTMA03\\DIGITMONT.digimon_lighting";
-        this.lblConnMLS.Location = new System.Drawing.Point(15, 48);
-        this.lblConnMLS.AutoSize = true;
-        this.lblConnMLS.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-
-        this.lblConnOptic.Text = "3. Source OPTIC: ETCBTMA03\\DIGITMONT.digimon_vision";
-        this.lblConnOptic.Location = new System.Drawing.Point(15, 71);
-        this.lblConnOptic.AutoSize = true;
-        this.lblConnOptic.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-
-        this.lblConnAIS.Text = "4. Source AIS: ETCBTMSQL01\\DIGITMONT.dbDigitmontDetection";
-        this.lblConnAIS.Location = new System.Drawing.Point(15, 94);
-        this.lblConnAIS.AutoSize = true;
-        this.lblConnAIS.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-
-        this.lblConnHR.Text = "5. Source BTMTime: ETCRESSQL02.BTMTime (BTM_IT_RO)";
-        this.lblConnHR.Location = new System.Drawing.Point(15, 117);
-        this.lblConnHR.AutoSize = true;
-        this.lblConnHR.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-
-        this.btnTestConnections.Location = new System.Drawing.Point(15, 137);
-        this.btnTestConnections.Size = new System.Drawing.Size(320, 26);
-        this.btnTestConnections.Text = "🔍 Test All 5 Server Connections";
-        this.btnTestConnections.BackColor = System.Drawing.Color.FromArgb(41, 128, 185);
-        this.btnTestConnections.ForeColor = System.Drawing.Color.White;
-        this.btnTestConnections.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-        this.btnTestConnections.Cursor = System.Windows.Forms.Cursors.Hand;
-        this.btnTestConnections.Font = new System.Drawing.Font("Segoe UI", 8.5F, System.Drawing.FontStyle.Bold);
-
-        this.grpConnectionInfo.Controls.Add(this.lblConnDest);
-        this.grpConnectionInfo.Controls.Add(this.lblConnMLS);
-        this.grpConnectionInfo.Controls.Add(this.lblConnOptic);
-        this.grpConnectionInfo.Controls.Add(this.lblConnAIS);
-        this.grpConnectionInfo.Controls.Add(this.lblConnHR);
-        this.grpConnectionInfo.Controls.Add(this.btnTestConnections);
-
-        // grpScheduleSettings
-        this.grpScheduleSettings.Location = new System.Drawing.Point(595, 12);
-        this.grpScheduleSettings.Size = new System.Drawing.Size(320, 165);
-        this.grpScheduleSettings.Text = "Automated Daily Schedule";
-        this.grpScheduleSettings.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-
-        this.chkScheduleEnabled.Text = "Enable Automated Daily Sync";
-        this.chkScheduleEnabled.Checked = true;
-        this.chkScheduleEnabled.Location = new System.Drawing.Point(15, 25);
-        this.chkScheduleEnabled.AutoSize = true;
-        this.chkScheduleEnabled.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-
-        this.lblScheduleTime.Text = "Daily Execution Time (24h):";
-        this.lblScheduleTime.Location = new System.Drawing.Point(15, 60);
-        this.lblScheduleTime.AutoSize = true;
-        this.lblScheduleTime.Font = new System.Drawing.Font("Segoe UI", 8.5F);
-
-        this.nudHour.Location = new System.Drawing.Point(15, 85);
-        this.nudHour.Size = new System.Drawing.Size(60, 23);
-        this.nudHour.Minimum = 0;
-        this.nudHour.Maximum = 23;
-        this.nudHour.Value = 6;
-
-        this.nudMinute.Location = new System.Drawing.Point(85, 85);
-        this.nudMinute.Size = new System.Drawing.Size(60, 23);
-        this.nudMinute.Minimum = 0;
-        this.nudMinute.Maximum = 59;
-        this.nudMinute.Value = 0;
-
-        this.grpScheduleSettings.Controls.Add(this.chkScheduleEnabled);
-        this.grpScheduleSettings.Controls.Add(this.lblScheduleTime);
-        this.grpScheduleSettings.Controls.Add(this.nudHour);
-        this.grpScheduleSettings.Controls.Add(this.nudMinute);
-
-        this.tabConnections.Controls.Add(this.grpConnectionInfo);
-        this.tabConnections.Controls.Add(this.grpScheduleSettings);
-
-        // ==========================================
-        // BOTTOM PANEL (LOGS & STATUS)
-        // ==========================================
-        this.bottomPanel.Dock = System.Windows.Forms.DockStyle.Fill;
-        this.bottomPanel.BackColor = System.Drawing.Color.FromArgb(244, 246, 249);
-        this.bottomPanel.Padding = new System.Windows.Forms.Padding(15, 5, 15, 0);
-
-        this.logHeaderPanel.Dock = System.Windows.Forms.DockStyle.Top;
-        this.logHeaderPanel.Height = 32;
-        this.logHeaderPanel.Controls.Add(this.lblLogHeader);
-        this.logHeaderPanel.Controls.Add(this.btnClearLog);
-        this.logHeaderPanel.Controls.Add(this.btnCopyLog);
-        this.logHeaderPanel.Controls.Add(this.btnSaveLog);
-
-        this.lblLogHeader.Text = "📋 EXECUTION LOGS & LIVE TELEMETRY";
-        this.lblLogHeader.Font = new System.Drawing.Font("Segoe UI", 8.5F, System.Drawing.FontStyle.Bold);
-        this.lblLogHeader.ForeColor = System.Drawing.Color.FromArgb(52, 73, 94);
-        this.lblLogHeader.Location = new System.Drawing.Point(2, 6);
-        this.lblLogHeader.AutoSize = true;
-
-        this.btnClearLog.Text = "🧹 Clear";
-        this.btnClearLog.Location = new System.Drawing.Point(665, 3);
-        this.btnClearLog.Size = new System.Drawing.Size(75, 25);
-        this.btnClearLog.Font = new System.Drawing.Font("Segoe UI", 8F);
-
-        this.btnCopyLog.Text = "📋 Copy";
-        this.btnCopyLog.Location = new System.Drawing.Point(748, 3);
-        this.btnCopyLog.Size = new System.Drawing.Size(75, 25);
-        this.btnCopyLog.Font = new System.Drawing.Font("Segoe UI", 8F);
-
-        this.btnSaveLog.Text = "💾 Save Log";
-        this.btnSaveLog.Location = new System.Drawing.Point(831, 3);
-        this.btnSaveLog.Size = new System.Drawing.Size(90, 25);
-        this.btnSaveLog.Font = new System.Drawing.Font("Segoe UI", 8F);
-
-        this.txtLog.Dock = System.Windows.Forms.DockStyle.Fill;
-        this.txtLog.Multiline = true;
-        this.txtLog.ReadOnly = true;
-        this.txtLog.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
-        this.txtLog.BackColor = System.Drawing.Color.FromArgb(20, 24, 30);
-        this.txtLog.ForeColor = System.Drawing.Color.FromArgb(220, 225, 235);
-        this.txtLog.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular);
-
-        this.statusStrip.Dock = System.Windows.Forms.DockStyle.Bottom;
-        this.statusStrip.Items.Add(this.statusLabel);
-        this.statusLabel.Text = "Ready. Standing by for command or scheduled trigger.";
-
-        this.bottomPanel.Controls.Add(this.txtLog);
-        this.bottomPanel.Controls.Add(this.logHeaderPanel);
-
-        // Add to Form
-        this.Controls.Add(this.bottomPanel);
-        this.Controls.Add(this.statusStrip);
-        this.Controls.Add(this.tabControl);
-        this.Controls.Add(this.topHeaderPanel);
+        components = new System.ComponentModel.Container();
+        SuspendLayout();
+
+        // Main Window
+        Text = "CI Sync Hub — Enterprise Data & Savings Synchronization Center (Excelitas Batam)";
+        ClientSize = new Size(1160, 800);
+        MinimumSize = new Size(1060, 720);
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.FromArgb(241, 245, 249);
+        Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+
+        BuildHeader();
+        BuildBottomConsole();
+        BuildStatusStrip();
+        BuildTabs();
+
+        // Add in Dock order: Fill first, then Top/Bottom
+        Controls.Add(tabControl);
+        Controls.Add(bottomPanel);
+        Controls.Add(topHeaderPanel);
+        Controls.Add(statusStrip);
+
+        ResumeLayout(false);
+        PerformLayout();
+    }
+
+    private void BuildHeader()
+    {
+        topHeaderPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 76,
+            BackColor = Color.FromArgb(15, 23, 42)
+        };
+
+        headerAccentBar = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 3,
+            BackColor = Color.FromArgb(16, 185, 129)
+        };
+
+        lblAppTitle = new Label
+        {
+            Text = "CI SYNC HUB",
+            Font = new Font("Segoe UI", 15.5F, FontStyle.Bold),
+            ForeColor = Color.White,
+            AutoSize = true,
+            Location = new Point(22, 12)
+        };
+
+        lblAppSubtitle = new Label
+        {
+            Text = "Enterprise Synchronization Engine · Digitmont, BTMTime, ZV28 & AMCI Savings → CI_LSS",
+            Font = new Font("Segoe UI", 9F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(148, 163, 184),
+            AutoSize = true,
+            Location = new Point(23, 43)
+        };
+
+        lblGlobalBadge = new Label
+        {
+            Text = "● READY",
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(52, 211, 153),
+            BackColor = Color.FromArgb(30, 41, 59),
+            TextAlign = ContentAlignment.MiddleCenter,
+            Size = new Size(108, 30),
+            Location = new Point(695, 22),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+
+        btnHeaderTestConn = CreateFlatButton("⚡ Test Connections", Color.FromArgb(37, 99, 235), Color.White, new Size(148, 36));
+        btnHeaderTestConn.Location = new Point(815, 19);
+        btnHeaderTestConn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        btnHeaderSyncAll = CreateFlatButton("▶ Run Full Sync", Color.FromArgb(5, 150, 105), Color.White, new Size(165, 36));
+        btnHeaderSyncAll.Location = new Point(973, 19);
+        btnHeaderSyncAll.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        topHeaderPanel.Controls.AddRange(new Control[]
+        {
+            lblAppTitle, lblAppSubtitle, lblGlobalBadge, btnHeaderTestConn, btnHeaderSyncAll, headerAccentBar
+        });
+    }
+
+    private void BuildBottomConsole()
+    {
+        bottomPanel = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 205,
+            BackColor = Color.FromArgb(15, 23, 42),
+            Padding = new Padding(0)
+        };
+
+        var logHeader = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 34,
+            BackColor = Color.FromArgb(30, 41, 59)
+        };
+
+        var lblLogTitle = new Label
+        {
+            Text = "LIVE EXECUTION CONSOLE & DIAGNOSTICS",
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(203, 213, 225),
+            AutoSize = true,
+            Location = new Point(16, 9)
+        };
+
+        btnClearLog = CreateFlatButton("Clear", Color.FromArgb(51, 65, 85), Color.White, new Size(68, 24));
+        btnClearLog.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+        btnClearLog.Location = new Point(912, 5);
+        btnClearLog.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        btnCopyLog = CreateFlatButton("Copy", Color.FromArgb(51, 65, 85), Color.White, new Size(68, 24));
+        btnCopyLog.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+        btnCopyLog.Location = new Point(986, 5);
+        btnCopyLog.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        btnSaveLog = CreateFlatButton("Save Log", Color.FromArgb(37, 99, 235), Color.White, new Size(84, 24));
+        btnSaveLog.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+        btnSaveLog.Location = new Point(1060, 5);
+        btnSaveLog.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        logHeader.Controls.AddRange(new Control[] { lblLogTitle, btnClearLog, btnCopyLog, btnSaveLog });
+
+        txtLog = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            BackColor = Color.FromArgb(11, 17, 32),
+            ForeColor = Color.FromArgb(226, 232, 240),
+            BorderStyle = BorderStyle.None,
+            Font = new Font("Consolas", 9F, FontStyle.Regular)
+        };
+
+        bottomPanel.Controls.Add(txtLog);
+        bottomPanel.Controls.Add(logHeader);
+    }
+
+    private void BuildStatusStrip()
+    {
+        statusStrip = new StatusStrip
+        {
+            BackColor = Color.White,
+            SizingGrip = true
+        };
+
+        statusLabel = new ToolStripStatusLabel
+        {
+            Text = "Ready. All 8 synchronization modules initialized.",
+            Spring = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+
+        statusProgressBar = new ToolStripProgressBar
+        {
+            Style = ProgressBarStyle.Marquee,
+            MarqueeAnimationSpeed = 28,
+            Size = new Size(160, 16),
+            Visible = false
+        };
+
+        statusStrip.Items.Add(statusLabel);
+        statusStrip.Items.Add(statusProgressBar);
+    }
+
+    private void BuildTabs()
+    {
+        tabControl = new TabControl
+        {
+            Dock = DockStyle.Fill,
+            Font = new Font("Segoe UI Semibold", 9F, FontStyle.Regular),
+            Padding = new Point(12, 6)
+        };
+
+        tabDashboard = new TabPage("Control Center") { BackColor = Color.FromArgb(241, 245, 249), Padding = new Padding(14, 10, 14, 10) };
+        tabYield = new TabPage("Daily Yield") { BackColor = Color.White, Padding = new Padding(18) };
+        tabEmployee = new TabPage("Employee (BTMTime)") { BackColor = Color.White, Padding = new Padding(18) };
+        tabIECycleTime = new TabPage("IE Cycle & Master") { BackColor = Color.White, Padding = new Padding(18) };
+        tabProcessQuantity = new TabPage("Process Qty") { BackColor = Color.White, Padding = new Padding(18) };
+        tabLiveWip = new TabPage("Live WIP (Hourly)") { BackColor = Color.White, Padding = new Padding(18) };
+        tabWeeklyDemand = new TabPage("Weekly Demand (ZV28)") { BackColor = Color.White, Padding = new Padding(18) };
+        tabSavingsTracker = new TabPage("Savings Tracker (AMCI)") { BackColor = Color.White, Padding = new Padding(18) };
+        tabConnections = new TabPage("Connections & Schedule") { BackColor = Color.White, Padding = new Padding(18) };
+
+        BuildDashboardTab();
+        BuildYieldTab();
+        BuildEmployeeTab();
+        BuildIECycleTab();
+        BuildProcessQtyTab();
+        BuildLiveWipTab();
+        BuildWeeklyDemandTab();
+        BuildSavingsTrackerTab();
+        BuildConnectionsTab();
+
+        tabControl.TabPages.AddRange(new[]
+        {
+            tabDashboard, tabYield, tabEmployee, tabIECycleTime,
+            tabProcessQuantity, tabLiveWip, tabWeeklyDemand, tabSavingsTracker, tabConnections
+        });
+    }
+
+    private void BuildDashboardTab()
+    {
+        // Top Master Pipeline Banner
+        var banner = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 92,
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+
+        var bannerAccent = new Panel
+        {
+            Dock = DockStyle.Left,
+            Width = 6,
+            BackColor = Color.FromArgb(5, 150, 105)
+        };
+
+        var lblBannerTitle = new Label
+        {
+            Text = "Master Synchronization Pipeline — All 8 Modules",
+            Font = new Font("Segoe UI", 11.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(15, 23, 42),
+            AutoSize = true,
+            Location = new Point(20, 12)
+        };
+
+        var lblBannerDesc = new Label
+        {
+            Text = "Employee (BTMTime) → Master Data → Daily Yield → IE Cycle & Machines → Process Qty → Live WIP → ZV28 Demand → AMCI Savings",
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            AutoSize = true,
+            Location = new Point(20, 36)
+        };
+
+        chkAutoScheduleDash = new CheckBox
+        {
+            Text = "Daily Auto-Sync (06:00)",
+            Checked = true,
+            AutoSize = true,
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(30, 64, 175),
+            Location = new Point(20, 60)
+        };
+
+        chkAutoWipDash = new CheckBox
+        {
+            Text = "Live WIP Auto-Sync (60m)",
+            Checked = true,
+            AutoSize = true,
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(13, 148, 136),
+            Location = new Point(195, 60)
+        };
+
+        lblDashScheduleSummary = new Label
+        {
+            Text = "Next Daily: 06:00 | Next WIP: +60m",
+            Font = new Font("Segoe UI", 8.2F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(71, 85, 105),
+            AutoSize = true,
+            Location = new Point(385, 62)
+        };
+
+        btnSyncAll = CreateFlatButton("▶  RUN FULL SYNC (ALL 8 MODULES)", Color.FromArgb(5, 150, 105), Color.White, new Size(270, 46));
+        btnSyncAll.Font = new Font("Segoe UI", 9.8F, FontStyle.Bold);
+        btnSyncAll.Location = new Point(825, 22);
+        btnSyncAll.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        banner.Controls.AddRange(new Control[]
+        {
+            bannerAccent, lblBannerTitle, lblBannerDesc, chkAutoScheduleDash, chkAutoWipDash, lblDashScheduleSummary, btnSyncAll
+        });
+
+        // 4x2 Responsive Module Grid
+        var grid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 2,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 10, 0, 0)
+        };
+
+        for (int c = 0; c < 4; c++)
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+        for (int r = 0; r < 2; r++)
+            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+
+        grid.Controls.Add(CreateModuleCard("1. Employee Master", "BTMTime (AC Active) → CI_Employee", Color.FromArgb(37, 99, 235), out lblCardEmpStatus, out btnDashSyncEmployee, () => tabControl.SelectedTab = tabEmployee), 0, 0);
+        grid.Controls.Add(CreateModuleCard("2. Master Data", "MLS/OPTIC/AIS → Product/Process/Device", Color.FromArgb(124, 58, 237), out lblCardMasterStatus, out btnDashSyncMaster, () => tabControl.SelectedTab = tabIECycleTime), 1, 0);
+        grid.Controls.Add(CreateModuleCard("3. Daily Yield", "dmPChart → CI_Yield (Last 7 Days)", Color.FromArgb(8, 145, 178), out lblCardYieldStatus, out btnDashSyncYield, () => tabControl.SelectedTab = tabYield), 2, 0);
+        grid.Controls.Add(CreateModuleCard("4. IE Cycle & Machines", "CI_IECycleTime + MachinesProcess", Color.FromArgb(79, 70, 229), out lblCardIEStatus, out btnDashSyncIECycle, () => tabControl.SelectedTab = tabIECycleTime), 3, 0);
+
+        grid.Controls.Add(CreateModuleCard("5. Process Qty (QtyIn)", "dmPChart → ProcessQuantity (Daily)", Color.FromArgb(217, 119, 6), out lblCardPQStatus, out btnDashSyncProcessQty, () => tabControl.SelectedTab = tabProcessQuantity), 0, 1);
+        grid.Controls.Add(CreateModuleCard("6. Live Shopfloor WIP", "dmPChartDetail → CI_LiveWIP + Alerts", Color.FromArgb(13, 148, 136), out lblCardWipStatus, out btnDashSyncLiveWip, () => tabControl.SelectedTab = tabLiveWip), 1, 1);
+        grid.Controls.Add(CreateModuleCard("7. Weekly Demand (ZV28)", "ZV28 Excel → CI_WeeklyDemand + WipMax", Color.FromArgb(234, 88, 12), out lblCardDemandStatus, out btnDashSyncDemand, () => tabControl.SelectedTab = tabWeeklyDemand), 2, 1);
+        grid.Controls.Add(CreateModuleCard("8. AMCI Savings Tracker", "Monthly Excel / SharePoint → CI_Savings*", Color.FromArgb(5, 150, 105), out lblCardSavingsStatus, out btnDashSyncSavings, () => tabControl.SelectedTab = tabSavingsTracker), 3, 1);
+
+        tabDashboard.Controls.Add(grid);
+        tabDashboard.Controls.Add(banner);
+    }
+
+    private Panel CreateModuleCard(string title, string subtitle, Color accent, out Label statusLbl, out Button syncBtn, Action openTabAction)
+    {
+        var card = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Margin = new Padding(5)
+        };
+
+        var topBar = new Panel { Dock = DockStyle.Top, Height = 4, BackColor = accent };
+
+        var lblTitle = new Label
+        {
+            Text = title,
+            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(15, 23, 42),
+            Location = new Point(12, 12),
+            AutoSize = true
+        };
+
+        var lblSub = new Label
+        {
+            Text = subtitle,
+            Font = new Font("Segoe UI", 8F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Location = new Point(12, 34),
+            Size = new Size(235, 30)
+        };
+
+        statusLbl = new Label
+        {
+            Text = "Status: Ready",
+            Font = new Font("Segoe UI", 8.4F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(71, 85, 105),
+            Location = new Point(12, 68),
+            Size = new Size(235, 34)
+        };
+
+        var footer = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 42,
+            BackColor = Color.FromArgb(248, 250, 252),
+            Padding = new Padding(10, 6, 10, 6)
+        };
+
+        syncBtn = CreateFlatButton("▶ Sync Now", accent, Color.White, new Size(106, 29));
+        syncBtn.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+        syncBtn.Location = new Point(10, 6);
+
+        var openBtn = CreateFlatButton("Configure →", Color.FromArgb(226, 232, 240), Color.FromArgb(30, 41, 59), new Size(92, 29));
+        openBtn.Font = new Font("Segoe UI Semibold", 8.2F, FontStyle.Regular);
+        openBtn.Location = new Point(122, 6);
+        openBtn.Click += (s, e) => openTabAction();
+
+        footer.Controls.Add(syncBtn);
+        footer.Controls.Add(openBtn);
+
+        card.Controls.AddRange(new Control[] { lblTitle, lblSub, statusLbl, footer, topBar });
+        return card;
+    }
+
+    private void BuildYieldTab()
+    {
+        var grpSrc = new GroupBox { Text = "Source Divisions (dmPChart)", Location = new Point(20, 16), Size = new Size(460, 105), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        chkMLS = new CheckBox { Text = "MLS (digimon_lighting)", Checked = true, Location = new Point(18, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkOptic = new CheckBox { Text = "OPTIC (digimon_vision)", Checked = true, Location = new Point(225, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkAIS = new CheckBox { Text = "AIS (dbDigitmontDetection)", Checked = true, Location = new Point(18, 62), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        grpSrc.Controls.AddRange(new Control[] { chkMLS, chkOptic, chkAIS });
+
+        var grpDate = new GroupBox { Text = "Date Range Filter", Location = new Point(20, 134), Size = new Size(880, 130), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        rbToday = new RadioButton { Text = "Today", Location = new Point(18, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbYesterday = new RadioButton { Text = "Yesterday", Location = new Point(115, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbLast7Days = new RadioButton { Text = "Last 7 Days", Checked = true, Location = new Point(225, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbLast30Days = new RadioButton { Text = "Last 30 Days", Location = new Point(350, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbAllTime = new RadioButton { Text = "All Time (Full History)", Location = new Point(485, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbCustom = new RadioButton { Text = "Custom Range:", Location = new Point(18, 72), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        dtpFrom = new DateTimePicker { Location = new Point(145, 70), Width = 145, Format = DateTimePickerFormat.Short, Enabled = false, Font = new Font("Segoe UI", 9F) };
+        var lblTo = new Label { Text = "to", Location = new Point(300, 74), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        dtpTo = new DateTimePicker { Location = new Point(328, 70), Width = 145, Format = DateTimePickerFormat.Short, Enabled = false, Font = new Font("Segoe UI", 9F) };
+        grpDate.Controls.AddRange(new Control[] { rbToday, rbYesterday, rbLast7Days, rbLast30Days, rbAllTime, rbCustom, dtpFrom, lblTo, dtpTo });
+
+        btnSyncYield = CreateFlatButton("▶  Sync Daily Yield to CI_Yield", Color.FromArgb(8, 145, 178), Color.White, new Size(250, 42));
+        btnSyncYield.Location = new Point(20, 282);
+        btnVerifyYieldTable = CreateFlatButton("🔍 Verify CI_Yield Schema", Color.FromArgb(71, 85, 105), Color.White, new Size(200, 42));
+        btnVerifyYieldTable.Location = new Point(284, 282);
+
+        tabYield.Controls.AddRange(new Control[] { grpSrc, grpDate, btnSyncYield, btnVerifyYieldTable });
+    }
+
+    private void BuildEmployeeTab()
+    {
+        var grp = new GroupBox { Text = "BTMTime Active Employee Synchronization (ETCRESSQL02 → CI_Employee)", Location = new Point(20, 16), Size = new Size(920, 160), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        var lblInfo = new Label
+        {
+            Text = "• Source: ETCRESSQL02 → Database: BTMTime → Table: [dbo].[EMPLOYEE]\n" +
+                   "• Target: CI_LSS → Table: [dbo].[CI_Employee]\n" +
+                   "• Active Filter: TERMINATION_STATUS IN ('AC', '', 'A', 'N', '0') AND (TERMINATION_DATE IS NULL OR <= '1901-01-01' OR > GETDATE())\n" +
+                   "• Clean-up: Auto-trims nchar/char trailing spaces (EMP_NO, EMP_NAME, WORKGROUP, PATTERN_CODE) and deduplicates EMP_NO.",
+            Location = new Point(18, 32),
+            Size = new Size(880, 110),
+            Font = new Font("Segoe UI", 9.2F, FontStyle.Regular),
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+        grp.Controls.Add(lblInfo);
+
+        btnSyncEmployee = CreateFlatButton("▶  Sync Active Employees Now", Color.FromArgb(37, 99, 235), Color.White, new Size(250, 42));
+        btnSyncEmployee.Location = new Point(20, 196);
+        btnVerifyEmpTable = CreateFlatButton("🔍 Verify CI_Employee Table", Color.FromArgb(71, 85, 105), Color.White, new Size(210, 42));
+        btnVerifyEmpTable.Location = new Point(284, 196);
+
+        tabEmployee.Controls.AddRange(new Control[] { grp, btnSyncEmployee, btnVerifyEmpTable });
+    }
+
+    private void BuildIECycleTab()
+    {
+        var grpSrc = new GroupBox { Text = "Source Divisions (Master Data, IE Cycle Time & Machine Matrix)", Location = new Point(20, 16), Size = new Size(460, 105), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        chkMlsIE = new CheckBox { Text = "MLS (digimon_lighting)", Checked = true, Location = new Point(18, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkOpticIE = new CheckBox { Text = "OPTIC (digimon_vision)", Checked = true, Location = new Point(225, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkAisIE = new CheckBox { Text = "AIS (dbDigitmontDetection)", Checked = true, Location = new Point(18, 62), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        grpSrc.Controls.AddRange(new Control[] { chkMlsIE, chkOpticIE, chkAisIE });
+
+        var grpInfo = new GroupBox { Text = "Synchronized Tables", Location = new Point(20, 134), Size = new Size(920, 115), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        var lbl = new Label
+        {
+            Text = "• Master Data: CI_Product, CI_ProcessGroup, CI_Process, CI_DeviceProcess, CI_EmployeeGroup\n" +
+                   "• IE Cycle Time: CI_IECycleTime_Header (auto-detects schema across AIS / MLS / OPTIC)\n" +
+                   "• Machine Matrix: CI_MachineWorkCell, MasterMachines, CI_MachinesProcess (auto-updated every run)",
+            Location = new Point(18, 30),
+            Size = new Size(880, 72),
+            Font = new Font("Segoe UI", 9.2F),
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+        grpInfo.Controls.Add(lbl);
+
+        btnSyncMasterOnly = CreateFlatButton("▶  Sync Master Data Only", Color.FromArgb(124, 58, 237), Color.White, new Size(215, 42));
+        btnSyncMasterOnly.Location = new Point(20, 268);
+        btnSyncIECycle = CreateFlatButton("▶  Sync Master + IE Cycle & Machines", Color.FromArgb(79, 70, 229), Color.White, new Size(275, 42));
+        btnSyncIECycle.Location = new Point(248, 268);
+        btnVerifyIECycleTable = CreateFlatButton("🔍 Verify Tables", Color.FromArgb(71, 85, 105), Color.White, new Size(165, 42));
+        btnVerifyIECycleTable.Location = new Point(536, 268);
+
+        tabIECycleTime.Controls.AddRange(new Control[] { grpSrc, grpInfo, btnSyncMasterOnly, btnSyncIECycle, btnVerifyIECycleTable });
+    }
+
+    private void BuildProcessQtyTab()
+    {
+        var grpSrc = new GroupBox { Text = "Source Divisions (dmPChart → ProcessQuantity Daily Accumulation)", Location = new Point(20, 16), Size = new Size(520, 105), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        chkMlsPQ = new CheckBox { Text = "MLS (digimon_lighting)", Checked = true, Location = new Point(18, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkOpticPQ = new CheckBox { Text = "OPTIC (digimon_vision)", Checked = true, Location = new Point(225, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkAisPQ = new CheckBox { Text = "AIS (dbDigitmontDetection)", Checked = true, Location = new Point(18, 62), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        grpSrc.Controls.AddRange(new Control[] { chkMlsPQ, chkOpticPQ, chkAisPQ });
+
+        var grpDate = new GroupBox { Text = "Production Date Range", Location = new Point(20, 134), Size = new Size(880, 130), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        rbTodayPQ = new RadioButton { Text = "Today", Location = new Point(18, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbYesterdayPQ = new RadioButton { Text = "Yesterday", Location = new Point(115, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbLast7DaysPQ = new RadioButton { Text = "Last 7 Days", Checked = true, Location = new Point(225, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbLast30DaysPQ = new RadioButton { Text = "Last 30 Days", Location = new Point(350, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbAllTimePQ = new RadioButton { Text = "All Time (Mass Copy)", Location = new Point(485, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        rbCustomPQ = new RadioButton { Text = "Custom Range:", Location = new Point(18, 72), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        dtpFromPQ = new DateTimePicker { Location = new Point(145, 70), Width = 145, Format = DateTimePickerFormat.Short, Enabled = false, Font = new Font("Segoe UI", 9F) };
+        var lblTo = new Label { Text = "to", Location = new Point(300, 74), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        dtpToPQ = new DateTimePicker { Location = new Point(328, 70), Width = 145, Format = DateTimePickerFormat.Short, Enabled = false, Font = new Font("Segoe UI", 9F) };
+        grpDate.Controls.AddRange(new Control[] { rbTodayPQ, rbYesterdayPQ, rbLast7DaysPQ, rbLast30DaysPQ, rbAllTimePQ, rbCustomPQ, dtpFromPQ, lblTo, dtpToPQ });
+
+        btnSyncProcessQty = CreateFlatButton("▶  Sync Process Quantity (QtyIn)", Color.FromArgb(217, 119, 6), Color.White, new Size(255, 42));
+        btnSyncProcessQty.Location = new Point(20, 282);
+        btnVerifyProcessQtyTable = CreateFlatButton("🔍 Verify ProcessQuantity Table", Color.FromArgb(71, 85, 105), Color.White, new Size(225, 42));
+        btnVerifyProcessQtyTable.Location = new Point(288, 282);
+
+        tabProcessQuantity.Controls.AddRange(new Control[] { grpSrc, grpDate, btnSyncProcessQty, btnVerifyProcessQtyTable });
+    }
+
+    private void BuildLiveWipTab()
+    {
+        var grpSrc = new GroupBox { Text = "Source Divisions (dmPChartDetail + dmHoldTransaction)", Location = new Point(20, 16), Size = new Size(460, 105), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        chkMlsWip = new CheckBox { Text = "MLS (digimon_lighting)", Checked = true, Location = new Point(18, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkOpticWip = new CheckBox { Text = "OPTIC (digimon_vision)", Checked = true, Location = new Point(225, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        chkAisWip = new CheckBox { Text = "AIS (dbDigitmontDetection)", Checked = true, Location = new Point(18, 62), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        grpSrc.Controls.AddRange(new Control[] { chkMlsWip, chkOpticWip, chkAisWip });
+
+        var grpAuto = new GroupBox { Text = "Hourly Live Auto-Sync Schedule", Location = new Point(496, 16), Size = new Size(460, 105), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        chkLiveWipAuto = new CheckBox { Text = "Auto-sync every:", Checked = true, Location = new Point(18, 30), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        nudLiveWipInterval = new NumericUpDown { Minimum = 5, Maximum = 240, Value = 60, Location = new Point(160, 27), Width = 65, Font = new Font("Segoe UI", 9F) };
+        var lblMin = new Label { Text = "minutes", Location = new Point(232, 31), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        lblLiveWipStatus = new Label { Text = "Next auto-run: scheduled", Location = new Point(18, 64), AutoSize = true, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = Color.FromArgb(13, 148, 136) };
+        grpAuto.Controls.AddRange(new Control[] { chkLiveWipAuto, nudLiveWipInterval, lblMin, lblLiveWipStatus });
+
+        var grpInfo = new GroupBox { Text = "Live WIP Replace Mode & Alert Engine", Location = new Point(20, 134), Size = new Size(936, 110), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        var lblInfo = new Label
+        {
+            Text = "• TRIN = Running in machine (WIP at CurrentProcess) | TROT = Waiting on WIP rack (WIP at NextProcess) | HOLD = Blocked at CurrentProcess\n" +
+                   "• Upsert/Replace per Division + DeviceCode + SerialPaperNo/PONumber + cleans closed/FNSH lots.\n" +
+                   "• Automatically evaluates WIP > WIP MAX against CI_WeeklyDemand and logs alerts to [dbo].[CI_WipAlertHistory].",
+            Location = new Point(18, 30),
+            Size = new Size(895, 68),
+            Font = new Font("Segoe UI", 9.1F),
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+        grpInfo.Controls.Add(lblInfo);
+
+        btnSyncLiveWip = CreateFlatButton("▶  Sync Live WIP Now (Replace)", Color.FromArgb(13, 148, 136), Color.White, new Size(255, 42));
+        btnSyncLiveWip.Location = new Point(20, 264);
+        btnVerifyLiveWipTable = CreateFlatButton("🔍 Verify CI_LiveWIP Table", Color.FromArgb(71, 85, 105), Color.White, new Size(215, 42));
+        btnVerifyLiveWipTable.Location = new Point(288, 264);
+
+        tabLiveWip.Controls.AddRange(new Control[] { grpSrc, grpAuto, grpInfo, btnSyncLiveWip, btnVerifyLiveWipTable });
+    }
+
+    private void BuildWeeklyDemandTab()
+    {
+        var grp = new GroupBox { Text = "SAP ZV28 Weekly Demand Folder / File Source", Location = new Point(20, 16), Size = new Size(960, 125), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        var lblF = new Label { Text = "ZV28 Folder:", Location = new Point(18, 34), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        txtZv28Folder = new TextBox { Location = new Point(112, 30), Size = new Size(575, 25), Font = new Font("Segoe UI", 9F) };
+        btnBrowseZv28Folder = CreateFlatButton("Browse Folder...", Color.FromArgb(37, 99, 235), Color.White, new Size(122, 27));
+        btnBrowseZv28Folder.Location = new Point(696, 29);
+        btnBrowseZv28File = CreateFlatButton("Pick .xlsx File...", Color.FromArgb(71, 85, 105), Color.White, new Size(120, 27));
+        btnBrowseZv28File.Location = new Point(824, 29);
+
+        lblZv28DetectedFile = new Label
+        {
+            Text = "Auto-detected file: checking...",
+            Location = new Point(18, 74),
+            Size = new Size(920, 32),
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(14, 116, 144)
+        };
+        grp.Controls.AddRange(new Control[] { lblF, txtZv28Folder, btnBrowseZv28Folder, btnBrowseZv28File, lblZv28DetectedFile });
+
+        var grpInfo = new GroupBox { Text = "Auto Calculations → [dbo].[CI_WeeklyDemand]", Location = new Point(20, 154), Size = new Size(960, 96), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        var lblInfo = new Label
+        {
+            Text = "• DemandPerDay = DemandPerWeek / 6   |   WipMin = DemandPerDay × 30%   |   WipMax = WipMin × 2\n" +
+                   "• Flexible weekly schema (YYYYWW columns auto-detected) — upserts/replaces matching (DeviceCode, WeekCode) & refreshes WIP alerts.",
+            Location = new Point(18, 30),
+            Size = new Size(920, 52),
+            Font = new Font("Segoe UI", 9.1F),
+            ForeColor = Color.FromArgb(51, 65, 85)
+        };
+        grpInfo.Controls.Add(lblInfo);
+
+        btnSyncWeeklyDemand = CreateFlatButton("▶  Sync Weekly Demand (ZV28)", Color.FromArgb(234, 88, 12), Color.White, new Size(255, 42));
+        btnSyncWeeklyDemand.Location = new Point(20, 268);
+        btnVerifyWeeklyDemandTable = CreateFlatButton("🔍 Verify CI_WeeklyDemand Table", Color.FromArgb(71, 85, 105), Color.White, new Size(235, 42));
+        btnVerifyWeeklyDemandTable.Location = new Point(288, 268);
+
+        tabWeeklyDemand.Controls.AddRange(new Control[] { grp, grpInfo, btnSyncWeeklyDemand, btnVerifyWeeklyDemandTable });
+    }
+
+    private void BuildSavingsTrackerTab()
+    {
+        // Group 1: Flexible Monthly Folder Auto-Scan (01 - January .. 12 - December) or Direct File
+        var grpFolder = new GroupBox
+        {
+            Text = "Option 1 (Recommended): Monthly Root Folder Auto-Scan (OneDrive Sync / Network / Local)",
+            Location = new Point(20, 12),
+            Size = new Size(1050, 148),
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+        };
+
+        var lblRoot = new Label { Text = "Root Folder:", Location = new Point(16, 33), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        txtSavingsRootFolder = new TextBox { Location = new Point(108, 29), Size = new Size(575, 25), Font = new Font("Segoe UI", 9F) };
+        btnBrowseSavingsFolder = CreateFlatButton("Browse Root...", Color.FromArgb(37, 99, 235), Color.White, new Size(112, 27));
+        btnBrowseSavingsFolder.Location = new Point(690, 28);
+        btnAutoDetectSavings = CreateFlatButton("Auto-Detect", Color.FromArgb(13, 148, 136), Color.White, new Size(104, 27));
+        btnAutoDetectSavings.Location = new Point(808, 28);
+        btnScanSavingsFiles = CreateFlatButton("Scan Months", Color.FromArgb(71, 85, 105), Color.White, new Size(110, 27));
+        btnScanSavingsFiles.Location = new Point(918, 28);
+
+        var lblFile = new Label { Text = "Monthly File:", Location = new Point(16, 70), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        cboSavingsMonthlyFiles = new ComboBox
+        {
+            Location = new Point(108, 67),
+            Size = new Size(765, 25),
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Font = new Font("Segoe UI", 9F)
+        };
+        btnPickSavingsFile = CreateFlatButton("Pick Any .xlsx...", Color.FromArgb(71, 85, 105), Color.White, new Size(146, 27));
+        btnPickSavingsFile.Location = new Point(882, 66);
+
+        lblSavingsDetectedInfo = new Label
+        {
+            Text = "Scans subfolders (01 - January .. 12 - December) automatically and selects the newest monthly Batam tracker.",
+            Location = new Point(16, 106),
+            Size = new Size(1010, 30),
+            Font = new Font("Segoe UI", 8.6F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(5, 150, 105)
+        };
+
+        grpFolder.Controls.AddRange(new Control[]
+        {
+            lblRoot, txtSavingsRootFolder, btnBrowseSavingsFolder, btnAutoDetectSavings,
+            btnScanSavingsFiles, lblFile, cboSavingsMonthlyFiles, btnPickSavingsFile, lblSavingsDetectedInfo
+        });
+
+        // Group 2: Direct SharePoint URL (Changes Monthly)
+        var grpUrl = new GroupBox
+        {
+            Text = "Option 2: Direct Monthly SharePoint Link (Paste January / February / ... / December URL)",
+            Location = new Point(20, 170),
+            Size = new Size(1050, 92),
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+        };
+
+        var lblUrl = new Label { Text = "SharePoint URL:", Location = new Point(16, 33), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        txtSavingsSharePointUrl = new TextBox { Location = new Point(125, 29), Size = new Size(904, 25), Font = new Font("Segoe UI", 8.8F) };
+        var lblUrlHint = new Label
+        {
+            Text = "Note: Uses Windows SSO download (?download=1). If SharePoint MFA blocks non-browser download, click 'Sync' once in SharePoint and use Option 1 above.",
+            Location = new Point(16, 62),
+            Size = new Size(1010, 22),
+            Font = new Font("Segoe UI", 8.2F, FontStyle.Italic),
+            ForeColor = Color.FromArgb(100, 116, 139)
+        };
+        grpUrl.Controls.AddRange(new Control[] { lblUrl, txtSavingsSharePointUrl, lblUrlHint });
+
+        // Action Bar
+        btnSyncSavingsExcel = CreateFlatButton("▶  Sync Selected / Latest Excel", Color.FromArgb(5, 150, 105), Color.White, new Size(255, 42));
+        btnSyncSavingsExcel.Location = new Point(20, 278);
+
+        btnSyncSavingsUrl = CreateFlatButton("🌐  Sync from SharePoint URL", Color.FromArgb(37, 99, 235), Color.White, new Size(235, 42));
+        btnSyncSavingsUrl.Location = new Point(288, 278);
+
+        btnSaveSavingsConfig = CreateFlatButton("💾  Save Paths", Color.FromArgb(15, 23, 42), Color.White, new Size(145, 42));
+        btnSaveSavingsConfig.Location = new Point(536, 278);
+
+        btnVerifySavingsTables = CreateFlatButton("🔍  Verify Savings Tables", Color.FromArgb(71, 85, 105), Color.White, new Size(205, 42));
+        btnVerifySavingsTables.Location = new Point(694, 278);
+
+        tabSavingsTracker.Controls.AddRange(new Control[]
+        {
+            grpFolder, grpUrl, btnSyncSavingsExcel, btnSyncSavingsUrl, btnSaveSavingsConfig, btnVerifySavingsTables
+        });
+    }
+
+    private void BuildConnectionsTab()
+    {
+        var grpConn = new GroupBox { Text = "Configured Database Endpoints (appsettings.json)", Location = new Point(20, 16), Size = new Size(560, 210), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        var lblEndpoints = new Label
+        {
+            Text = "1. Destination (CI_LSS):  BTMSQL01\\DIGITMONT_DEV  (CI_Hub_User)\n\n" +
+                   "2. Source MLS:            ETCBTMA03\\DIGITMONT → digimon_lighting\n\n" +
+                   "3. Source OPTIC:          ETCBTMA03\\DIGITMONT → digimon_vision\n\n" +
+                   "4. Source AIS:            ETCBTMSQL01\\DIGITMONT → dbDigitmontDetection\n\n" +
+                   "5. Source HR BTMTime:     ETCRESSQL02 → BTMTime (BTM_IT_RO)",
+            Location = new Point(18, 30),
+            Size = new Size(525, 165),
+            Font = new Font("Consolas", 8.8F),
+            ForeColor = Color.FromArgb(30, 41, 59)
+        };
+        grpConn.Controls.Add(lblEndpoints);
+
+        var grpSched = new GroupBox { Text = "Daily Automated Full Sync Schedule", Location = new Point(600, 16), Size = new Size(380, 210), Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+        chkScheduleEnabled = new CheckBox { Text = "Enable Daily Full Sync Schedule", Checked = true, Location = new Point(18, 36), AutoSize = true, Font = new Font("Segoe UI", 9.2F) };
+        var lblRunAt = new Label { Text = "Run daily at (24h):", Location = new Point(18, 78), AutoSize = true, Font = new Font("Segoe UI", 9F) };
+        nudHour = new NumericUpDown { Minimum = 0, Maximum = 23, Value = 6, Location = new Point(145, 74), Width = 58, Font = new Font("Segoe UI", 9F) };
+        var lblColon = new Label { Text = ":", Location = new Point(208, 78), AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
+        nudMinute = new NumericUpDown { Minimum = 0, Maximum = 59, Value = 0, Location = new Point(222, 74), Width = 58, Font = new Font("Segoe UI", 9F) };
+        var lblTip = new Label
+        {
+            Text = "Tip: Minimize to System Tray to keep daily & hourly schedules running in the background. Click 'Save Settings' to persist changes.",
+            Location = new Point(18, 120),
+            Size = new Size(342, 70),
+            Font = new Font("Segoe UI", 8.5F),
+            ForeColor = Color.FromArgb(100, 116, 139)
+        };
+        grpSched.Controls.AddRange(new Control[] { chkScheduleEnabled, lblRunAt, nudHour, lblColon, nudMinute, lblTip });
+
+        btnTestConnections = CreateFlatButton("⚡  Test All 5 SQL Connections", Color.FromArgb(37, 99, 235), Color.White, new Size(245, 42));
+        btnTestConnections.Location = new Point(20, 244);
+
+        btnSaveSettings = CreateFlatButton("💾  Save Settings to appsettings.json", Color.FromArgb(5, 150, 105), Color.White, new Size(265, 42));
+        btnSaveSettings.Location = new Point(280, 244);
+
+        tabConnections.Controls.AddRange(new Control[] { grpConn, grpSched, btnTestConnections, btnSaveSettings });
+    }
+
+    private static Button CreateFlatButton(string text, Color backColor, Color foreColor, Size size)
+    {
+        var btn = new Button
+        {
+            Text = text,
+            BackColor = backColor,
+            ForeColor = foreColor,
+            Size = size,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btn.FlatAppearance.BorderSize = 0;
+        return btn;
     }
 }
-

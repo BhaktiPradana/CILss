@@ -23,27 +23,25 @@ internal static class Program
     [STAThread]
     static async Task<int> Main(string[] args)
     {
-
         bool runAll = args.Any(a => a.Equals("--sync-all", StringComparison.OrdinalIgnoreCase) || a.Equals("-all", StringComparison.OrdinalIgnoreCase));
         bool runYield = args.Any(a => a.Equals("--sync-yield", StringComparison.OrdinalIgnoreCase) || a.Equals("-yield", StringComparison.OrdinalIgnoreCase));
         bool runEmployee = args.Any(a => a.Equals("--sync-employee", StringComparison.OrdinalIgnoreCase) || a.Equals("-employee", StringComparison.OrdinalIgnoreCase));
         bool runDemand = args.Any(a => a.Equals("--sync-demand", StringComparison.OrdinalIgnoreCase) || a.Equals("-demand", StringComparison.OrdinalIgnoreCase));
+        bool runWip = args.Any(a => a.Equals("--sync-wip", StringComparison.OrdinalIgnoreCase) || a.Equals("-wip", StringComparison.OrdinalIgnoreCase));
+        bool runSavings = args.Any(a => a.Equals("--sync-savings", StringComparison.OrdinalIgnoreCase) || a.Equals("-savings", StringComparison.OrdinalIgnoreCase));
         bool runTest = args.Any(a => a.Equals("--test-conn", StringComparison.OrdinalIgnoreCase) || a.Equals("-test", StringComparison.OrdinalIgnoreCase));
 
-        if (runAll || runYield || runEmployee || runDemand || runTest)
+        if (runAll || runYield || runEmployee || runDemand || runWip || runSavings || runTest)
         {
-
             if (!AttachConsole(ATTACH_PARENT_PROCESS))
-            {
                 AllocConsole();
-            }
 
             Console.WriteLine();
             Console.WriteLine("============================================================");
             Console.WriteLine("   CI Sync Hub - Automated Headless Synchronization Runner");
             Console.WriteLine("============================================================");
 
-            return await RunHeadlessAsync(runAll, runYield, runEmployee, runDemand, runTest, args);
+            return await RunHeadlessAsync(runAll, runYield, runEmployee, runDemand, runWip, runSavings, runTest, args);
         }
 
         ApplicationConfiguration.Initialize();
@@ -51,15 +49,14 @@ internal static class Program
         return 0;
     }
 
-    private static async Task<int> RunHeadlessAsync(bool runAll, bool runYield, bool runEmployee, bool runDemand, bool runTest, string[] args)
+    private static async Task<int> RunHeadlessAsync(
+        bool runAll, bool runYield, bool runEmployee, bool runDemand, bool runWip, bool runSavings, bool runTest, string[] args)
     {
         try
         {
             string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
             if (!File.Exists(configPath))
-            {
                 configPath = Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json");
-            }
 
             string destConnStr = "Server=BTMSQL01\\DIGITMONT_DEV;Database=CI_LSS;User Id=CI_Hub_User;Password=CiHubB4tam@excelitas;TrustServerCertificate=True;";
             string sourceMLS = "Server=ETCBTMA03\\DIGITMONT;Database=digimon_lighting;Integrated Security=SSPI;TrustServerCertificate=True;";
@@ -67,6 +64,8 @@ internal static class Program
             string sourceAIS = "Server=ETCBTMSQL01\\DIGITMONT;Database=dbDigitmontDetection;Integrated Security=SSPI;TrustServerCertificate=True;";
             string sourceBTMTime = "Server=ETCRESSQL02;Database=BTMTime;User Id=BTM_IT_RO;Password=ITreadonly!;TrustServerCertificate=True;";
             string zv28Folder = @"C:\Users\Bhakti.Roesyadi\OneDrive - Excelitas Technologies Corp\Personal\5. Project\Capacity Planning\ZV28";
+            string savingsFolder = @"C:\Users\Bhakti.Roesyadi\Excelitas Technologies Corp\AM - Master AMCI Project Saving Tracker\FY26";
+            string savingsUrl = "";
             int daysBack = 7;
 
             if (File.Exists(configPath))
@@ -89,8 +88,15 @@ internal static class Program
                     if (sync.TryGetProperty("DefaultDaysBack", out var pDays)) daysBack = pDays.GetInt32();
                     if (sync.TryGetProperty("Zv28FolderPath", out var pZv) && !string.IsNullOrWhiteSpace(pZv.GetString()))
                         zv28Folder = pZv.GetString()!;
+                    if (sync.TryGetProperty("SavingsTrackerRootFolder", out var pSav) && !string.IsNullOrWhiteSpace(pSav.GetString()))
+                        savingsFolder = pSav.GetString()!;
+                    if (sync.TryGetProperty("SavingsTrackerSharePointUrl", out var pUrl) && !string.IsNullOrWhiteSpace(pUrl.GetString()))
+                        savingsUrl = pUrl.GetString()!;
                 }
             }
+
+            string? customDest = args.FirstOrDefault(a => a.StartsWith("--dest=", StringComparison.OrdinalIgnoreCase))?[7..];
+            if (!string.IsNullOrWhiteSpace(customDest)) destConnStr = customDest;
 
             void Logger(string msg) => Console.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {msg}");
 
@@ -123,7 +129,6 @@ internal static class Program
                 if (!empRes.Success) overallSuccess = false;
             }
 
-            // Keep CI_Process, CI_Product, CI_DeviceProcess, CI_MachinesProcess, MasterMachines auto up-to-date
             if (runAll)
             {
                 var masterService = new MasterDataSyncService(destConnStr, Logger);
@@ -169,7 +174,10 @@ internal static class Program
                     var pqRes = await pqService.SyncSourceAsync(src, startDate, endDate);
                     if (!pqRes.Success) overallSuccess = false;
                 }
+            }
 
+            if (runAll || runWip)
+            {
                 var wipService = new LiveWipSyncService(destConnStr, Logger);
                 await wipService.EnsureDestinationTableExistsAsync();
                 foreach (var src in sources)
@@ -181,13 +189,32 @@ internal static class Program
 
             if (runAll || runDemand)
             {
-                string? customDest = args.FirstOrDefault(a => a.StartsWith("--dest=", StringComparison.OrdinalIgnoreCase))?[7..];
                 string? customFile = args.FirstOrDefault(a => a.StartsWith("--file=", StringComparison.OrdinalIgnoreCase))?[7..];
-                var demandService = new DemandSyncService(string.IsNullOrWhiteSpace(customDest) ? destConnStr : customDest, Logger);
+                var demandService = new DemandSyncService(destConnStr, Logger);
                 var demRes = !string.IsNullOrWhiteSpace(customFile)
                     ? await demandService.SyncFileAsync(customFile)
                     : await demandService.SyncFromFolderAsync(zv28Folder);
                 if (!demRes.Success && runDemand) overallSuccess = false;
+            }
+
+            if (runAll || runSavings)
+            {
+                string? customSavFile = args.FirstOrDefault(a => a.StartsWith("--savings-file=", StringComparison.OrdinalIgnoreCase))?[15..];
+                string? customSavUrl = args.FirstOrDefault(a => a.StartsWith("--savings-url=", StringComparison.OrdinalIgnoreCase))?[14..];
+                var savService = new SavingsTrackerSyncService(destConnStr, Logger);
+
+                SyncResult? savRes = null;
+                if (!string.IsNullOrWhiteSpace(customSavFile))
+                    savRes = await savService.SyncFileAsync(customSavFile);
+                else if (!string.IsNullOrWhiteSpace(customSavUrl))
+                    savRes = await savService.SyncFromSharePointUrlAsync(customSavUrl);
+                else if (!string.IsNullOrWhiteSpace(SavingsTrackerSyncService.FindLatestSavingsFile(savingsFolder)))
+                    savRes = await savService.SyncFromFolderAsync(savingsFolder);
+                else if (runSavings && !string.IsNullOrWhiteSpace(savingsUrl))
+                    savRes = await savService.SyncFromSharePointUrlAsync(savingsUrl);
+
+                if (savRes != null && !savRes.Success && runSavings)
+                    overallSuccess = false;
             }
 
             Console.WriteLine(overallSuccess

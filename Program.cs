@@ -30,6 +30,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/CapacitySimulator/Device");
     options.Conventions.AllowAnonymousToPage("/CapacitySimulator/Live");
     options.Conventions.AllowAnonymousToPage("/Shopfloor/Index");
+    options.Conventions.AllowAnonymousToPage("/SavingsTracker/Index");
 });
 
 // Cookie authentication & session policy
@@ -66,6 +67,7 @@ builder.Services.AddScoped<ImprovementRepository>();
 builder.Services.AddScoped<CapacityRepository>();
 builder.Services.AddScoped<KwhPerPcsRepository>();
 builder.Services.AddScoped<ShopfloorWipRepository>();
+builder.Services.AddScoped<SavingsTrackerRepository>();
 builder.Services.AddSingleton<IEnergyAnomalyService, EnergyAnomalyService>();
 
 // HTTP pipeline & IIS virtual path base (/ci-hub)
