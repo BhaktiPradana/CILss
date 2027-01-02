@@ -29,7 +29,9 @@ internal static class Program
         bool runDemand = args.Any(a => a.Equals("--sync-demand", StringComparison.OrdinalIgnoreCase) || a.Equals("-demand", StringComparison.OrdinalIgnoreCase));
         bool runWip = args.Any(a => a.Equals("--sync-wip", StringComparison.OrdinalIgnoreCase) || a.Equals("-wip", StringComparison.OrdinalIgnoreCase));
         bool runSavings = args.Any(a => a.Equals("--sync-savings", StringComparison.OrdinalIgnoreCase) || a.Equals("-savings", StringComparison.OrdinalIgnoreCase));
+        bool runQuality = args.Any(a => a.Equals("--sync-quality", StringComparison.OrdinalIgnoreCase) || a.Equals("-quality", StringComparison.OrdinalIgnoreCase));
         bool runTest = args.Any(a => a.Equals("--test-conn", StringComparison.OrdinalIgnoreCase) || a.Equals("-test", StringComparison.OrdinalIgnoreCase));
+        runYield |= runQuality;
 
         if (runAll || runYield || runEmployee || runDemand || runWip || runSavings || runTest)
         {
@@ -160,6 +162,19 @@ internal static class Program
                 {
                     var res = await yieldService.SyncSourceAsync(src, startDate, endDate);
                     if (!res.Success) overallSuccess = false;
+                }
+
+                // --quality-from=2026-01 forces rebuild from that month; default auto (backfill when empty)
+                DateTime? qualityFrom = null;
+                string? qFromArg = args.FirstOrDefault(a => a.StartsWith("--quality-from=", StringComparison.OrdinalIgnoreCase))?[15..];
+                if (!string.IsNullOrWhiteSpace(qFromArg) && DateTime.TryParse(qFromArg + "-01", out var qf)) qualityFrom = qf;
+
+                var qualityService = new QualityMonthlySyncService(destConnStr, Logger);
+                await qualityService.EnsureDestinationTableExistsAsync();
+                foreach (var src in sources)
+                {
+                    var qRes = await qualityService.SyncSourceAsync(src, qualityFrom);
+                    if (!qRes.Success) overallSuccess = false;
                 }
             }
 

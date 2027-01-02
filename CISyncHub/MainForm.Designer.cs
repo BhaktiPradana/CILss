@@ -455,7 +455,7 @@ partial class MainForm
 
         grid.Controls.Add(CreateModuleCard("1. Employee Master", "BTMTime (AC Active) → CI_Employee", Color.FromArgb(37, 99, 235), out lblCardEmpStatus, out btnDashSyncEmployee, () => tabControl.SelectedTab = tabEmployee), 0, 0);
         grid.Controls.Add(CreateModuleCard("2. Master Data", "MLS/OPTIC/AIS → Product/Process/Device", Color.FromArgb(124, 58, 237), out lblCardMasterStatus, out btnDashSyncMaster, () => tabControl.SelectedTab = tabIECycleTime), 1, 0);
-        grid.Controls.Add(CreateModuleCard("3. Daily Yield", "dmPChart → CI_Yield (Last 7 Days)", Color.FromArgb(8, 145, 178), out lblCardYieldStatus, out btnDashSyncYield, () => tabControl.SelectedTab = tabYield), 2, 0);
+        grid.Controls.Add(CreateModuleCard("3. Yield / Rework / Reclaim", "CI_Yield (7d) + CI_QualityMonthly (2026→)", Color.FromArgb(8, 145, 178), out lblCardYieldStatus, out btnDashSyncYield, () => tabControl.SelectedTab = tabYield), 2, 0);
         grid.Controls.Add(CreateModuleCard("4. IE Cycle & Machines", "CI_IECycleTime + MachinesProcess", Color.FromArgb(79, 70, 229), out lblCardIEStatus, out btnDashSyncIECycle, () => tabControl.SelectedTab = tabIECycleTime), 3, 0);
 
         grid.Controls.Add(CreateModuleCard("5. Process Qty (QtyIn)", "dmPChart → ProcessQuantity (Daily)", Color.FromArgb(217, 119, 6), out lblCardPQStatus, out btnDashSyncProcessQty, () => tabControl.SelectedTab = tabProcessQuantity), 0, 1);

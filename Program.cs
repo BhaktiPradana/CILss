@@ -68,6 +68,7 @@ builder.Services.AddScoped<CapacityRepository>();
 builder.Services.AddScoped<KwhPerPcsRepository>();
 builder.Services.AddScoped<ShopfloorWipRepository>();
 builder.Services.AddScoped<SavingsTrackerRepository>();
+builder.Services.AddScoped<QualityRepository>();
 builder.Services.AddSingleton<IEnergyAnomalyService, EnergyAnomalyService>();
 
 // HTTP pipeline & IIS virtual path base (/ci-hub)

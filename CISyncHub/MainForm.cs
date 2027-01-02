@@ -53,6 +53,7 @@ public partial class MainForm : Form
     private LiveWipSyncService? _liveWipService;
     private DemandSyncService? _demandService;
     private SavingsTrackerSyncService? _savingsService;
+    private QualityMonthlySyncService? _qualityService;
     private ConnectionDiagnosticService? _diagService;
 
     public MainForm()
@@ -71,7 +72,8 @@ public partial class MainForm : Form
         _trayMenu.Items.Add("▶ Run Full Sync (All 8 Modules)", null, async (s, e) => await RunSyncAllAsync());
         _trayMenu.Items.Add("Sync Employees (BTMTime)", null, async (s, e) => await RunEmployeeSyncAsync());
         _trayMenu.Items.Add("Sync Master Data", null, async (s, e) => await RunMasterDataSyncAsync());
-        _trayMenu.Items.Add("Sync Daily Yield", null, async (s, e) => await RunYieldSyncAsync());
+        _trayMenu.Items.Add("Sync Daily Yield + Monthly Yield/Rework/Reclaim", null, async (s, e) => await RunYieldSyncAsync());
+        _trayMenu.Items.Add("Rebuild Yield/Rework/Reclaim (Jan 2026 → Now)", null, async (s, e) => await RunQualityBackfillAsync());
         _trayMenu.Items.Add("Sync IE Cycle & Machines", null, async (s, e) => await RunIECycleSyncAsync());
         _trayMenu.Items.Add("Sync Process Qty (QtyIn)", null, async (s, e) => await RunProcessQuantitySyncAsync());
         _trayMenu.Items.Add("Sync Live WIP (Hourly)", null, async (s, e) => await RunLiveWipSyncAsync());
@@ -156,6 +158,7 @@ public partial class MainForm : Form
             _liveWipService = new LiveWipSyncService(_destConnStr, LogMessage);
             _demandService = new DemandSyncService(_destConnStr, LogMessage);
             _savingsService = new SavingsTrackerSyncService(_destConnStr, LogMessage);
+            _qualityService = new QualityMonthlySyncService(_destConnStr, LogMessage);
             _diagService = new ConnectionDiagnosticService(LogMessage);
 
             txtZv28Folder.Text = _zv28FolderPath;
@@ -528,7 +531,7 @@ public partial class MainForm : Form
             UpdateGlobalStatus("Step 2/8: Syncing Master Data (Product/Process/Device)...");
             await RunMasterDataSyncInternalAsync(true, true, true);
 
-            UpdateGlobalStatus("Step 3/8: Syncing Daily Yield (Last 7 Days)...");
+            UpdateGlobalStatus("Step 3/8: Syncing Daily Yield + Monthly Yield/Rework/Reclaim...");
             await RunYieldSyncInternalAsync(DateTime.Today.AddDays(-7), DateTime.Today, true, true, true);
 
             UpdateGlobalStatus("Step 4/8: Syncing IE Cycle Time & Machine Matrix...");
@@ -643,9 +646,38 @@ public partial class MainForm : Form
             var res = await _yieldService.SyncSourceAsync(src, start, end);
             if (res.Success) { ok++; totalUpserted += res.RecordsUpserted; }
         }
+        int qualityOk = await RunQualitySyncInternalAsync(sources, null);
         UpdateCardStatus(lblCardYieldStatus,
-            $"OK ({ok}/{sources.Count}) · {totalUpserted:N0} rows ({DateTime.Now:HH:mm})",
-            ok == sources.Count ? Color.FromArgb(5, 150, 105) : Color.FromArgb(217, 119, 6));
+            $"OK ({ok}/{sources.Count}) · {totalUpserted:N0} rows · Quality {qualityOk}/{sources.Count} ({DateTime.Now:HH:mm})",
+            ok == sources.Count && qualityOk == sources.Count ? Color.FromArgb(5, 150, 105) : Color.FromArgb(217, 119, 6));
+    }
+
+    // Monthly Yield/Rework/Reclaim -> CI_QualityMonthly (auto backfill from Jan 2026 when empty)
+    private async Task<int> RunQualitySyncInternalAsync(List<SyncSourceConfig> sources, DateTime? fromMonth)
+    {
+        _qualityService ??= new QualityMonthlySyncService(_destConnStr, LogMessage);
+        await _qualityService.EnsureDestinationTableExistsAsync();
+        int ok = 0;
+        foreach (var src in sources)
+        {
+            var res = await _qualityService.SyncSourceAsync(src, fromMonth);
+            if (res.Success) ok++;
+        }
+        return ok;
+    }
+
+    public async Task RunQualityBackfillAsync()
+    {
+        if (!TryAcquireSyncLock("Rebuilding Yield/Rework/Reclaim (Jan 2026 → Now)...")) return;
+        try
+        {
+            UpdateCardStatus(lblCardYieldStatus, "Rebuilding quality...", Color.FromArgb(8, 145, 178));
+            var sources = BuildSources(true, true, true);
+            int ok = await RunQualitySyncInternalAsync(sources, QualityMonthlySyncService.MonitoringStart);
+            UpdateCardStatus(lblCardYieldStatus, $"Quality rebuilt {ok}/{sources.Count} ({DateTime.Now:HH:mm})",
+                ok == sources.Count ? Color.FromArgb(5, 150, 105) : Color.FromArgb(217, 119, 6));
+        }
+        finally { SetSyncingState(false, "Ready. Quality rebuild finished."); }
     }
 
     public async Task RunIECycleSyncAsync()
