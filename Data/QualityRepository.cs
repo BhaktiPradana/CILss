@@ -103,14 +103,14 @@ public sealed class QualityRepository(IDbConnectionFactory connectionFactory)
         var result = new List<QualityImprovement>();
 
         foreach (var g in rows.GroupBy(r => (r.Division, r.GroupKey)))
-            result.AddRange(Evaluate(g.ToList(), evalMonth, "Group", g.Key.Division, g.Key.GroupKey, null));
+            result.AddRange(Evaluate(g.ToList(), evalMonth, "Group", g.Key.Division, g.Key.GroupKey, null, null));
 
         foreach (var d in rows.GroupBy(r => (r.Division, r.DeviceCode)))
         {
             var list = d.ToList();
             var name = list.Select(x => x.DeviceName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
             var label = string.IsNullOrWhiteSpace(name) ? d.Key.DeviceCode : $"{d.Key.DeviceCode} · {name}";
-            result.AddRange(Evaluate(list, evalMonth, "Device", d.Key.Division, label, list[0].GroupKey));
+            result.AddRange(Evaluate(list, evalMonth, "Device", d.Key.Division, label, d.Key.DeviceCode, list[0].GroupKey));
         }
 
         return result
@@ -121,7 +121,7 @@ public sealed class QualityRepository(IDbConnectionFactory connectionFactory)
     }
 
     private static IEnumerable<QualityImprovement> Evaluate(
-        List<QualityMonthlyRow> rows, DateTime evalMonth, string level, string division, string name, string? groupName)
+        List<QualityMonthlyRow> rows, DateTime evalMonth, string level, string division, string name, string? deviceCode, string? groupName)
     {
         var monthly = rows.GroupBy(r => r.Period).ToDictionary(g => g.Key, g => QualityAggregate.From(g));
 
@@ -138,20 +138,22 @@ public sealed class QualityRepository(IDbConnectionFactory connectionFactory)
                     Level = level,
                     Division = division,
                     Name = name,
+                    DeviceCode = deviceCode,
                     GroupName = groupName,
                     Baseline = hit.Value.Baseline,
                     Current = hit.Value.Current,
                     SustainMonths = k,
                     BaselineLabel = $"{Fmt(hit.Value.BaseStart)} – {Fmt(hit.Value.BaseEnd)}",
                     SustainLabel = $"{Fmt(evalMonth.AddMonths(1 - k))} – {Fmt(evalMonth)}",
-                    Recent = hit.Value.Recent
+                    Recent = hit.Value.Recent,
+                    History = hit.Value.History
                 };
                 break;
             }
         }
     }
 
-    private static (decimal Baseline, decimal Current, DateTime BaseStart, DateTime BaseEnd, List<(string, decimal)> Recent)?
+    private static (decimal Baseline, decimal Current, DateTime BaseStart, DateTime BaseEnd, List<(string, decimal)> Recent, List<QualityHistoryPoint> History)?
         TryEvaluate(Dictionary<DateTime, QualityAggregate> monthly, DateTime evalMonth, int k, QualityMetric metric)
     {
         var sustainMonths = Enumerable.Range(0, k).Select(i => evalMonth.AddMonths(i - k + 1)).ToList();
@@ -168,15 +170,23 @@ public sealed class QualityRepository(IDbConnectionFactory connectionFactory)
             if (baseAgg.QtyIn <= 0 || baseAgg.OverallYield == null) return null;
             decimal baseline = baseAgg.OverallYield.Value;
 
+            var history = new List<QualityHistoryPoint>();
+            foreach (var m in baseMonths)
+            {
+                var v = monthly[m].OverallYield;
+                if (v.HasValue) history.Add(new QualityHistoryPoint(Fmt(m), v.Value, false));
+            }
+
             var recent = new List<(string, decimal)>();
             foreach (var m in sustainMonths)
             {
                 var a = monthly[m];
                 if (a.QtyIn < MinMonthlyQtyIn || a.OverallYield == null || a.OverallYield.Value < baseline + MinYieldGainPp) return null;
                 recent.Add((Fmt(m), a.OverallYield.Value));
+                history.Add(new QualityHistoryPoint(Fmt(m), a.OverallYield.Value, true));
             }
             var current = QualityAggregateSum(sustainMonths.Select(m => monthly[m])).OverallYield ?? 0;
-            return (baseline, current, baseStart, baseEnd, recent);
+            return (baseline, current, baseStart, baseEnd, recent, history);
         }
         else
         {
@@ -184,19 +194,22 @@ public sealed class QualityRepository(IDbConnectionFactory connectionFactory)
                 ? a => a.HasReworkHours ? a.ReworkHours : null
                 : a => a.HasReclaimHours ? a.ReclaimHours : null;
 
-            var baseValues = baseMonths.Select(m => pick(monthly[m])).Where(v => v.HasValue).Select(v => v!.Value).ToList();
-            if (baseValues.Count < 4) return null;
-            decimal baseline = Math.Round(baseValues.Average(), 2);
+            var basePairs = baseMonths.Select(m => (Month: m, Val: pick(monthly[m]))).Where(x => x.Val.HasValue).ToList();
+            if (basePairs.Count < 4) return null;
+            decimal baseline = Math.Round(basePairs.Average(x => x.Val!.Value), 2);
             if (baseline < MinBaselineHours) return null;
 
+            var history = basePairs.Select(x => new QualityHistoryPoint(Fmt(x.Month), Math.Round(x.Val!.Value, 2), false)).ToList();
             var recent = new List<(string, decimal)>();
             foreach (var m in sustainMonths)
             {
                 var v = pick(monthly[m]);
                 if (!v.HasValue || v.Value > baseline * (1 - MinHoursReduction)) return null;
-                recent.Add((Fmt(m), Math.Round(v.Value, 2)));
+                var rounded = Math.Round(v.Value, 2);
+                recent.Add((Fmt(m), rounded));
+                history.Add(new QualityHistoryPoint(Fmt(m), rounded, true));
             }
-            return (baseline, Math.Round(recent.Average(x => x.Item2), 2), baseStart, baseEnd, recent);
+            return (baseline, Math.Round(recent.Average(x => x.Item2), 2), baseStart, baseEnd, recent, history);
         }
     }
 

@@ -33,6 +33,25 @@
         reworkQty = d.Trend.Select(t => t.Data.QtyReworkOut),
         reclaimQty = d.Trend.Select(t => t.Data.QtyReclaimOut)
     });
+    var improvementsJson = JsonSerializer.Serialize(d.Improvements.Select((imp, idx) => new
+    {
+        id = idx,
+        metric = imp.Metric.ToString(),
+        level = imp.Level,
+        division = imp.Division,
+        group = imp.GroupKey,
+        name = imp.Name,
+        deviceCode = imp.DeviceCode,
+        baseline = imp.Baseline,
+        current = imp.Current,
+        delta = imp.Delta,
+        deltaPercent = imp.DeltaPercent,
+        sustainMonths = imp.SustainMonths,
+        baselineLabel = imp.BaselineLabel,
+        sustainLabel = imp.SustainLabel,
+        history = imp.History.Select(h => new { label = h.Label, value = h.Value, isSustain = h.IsSustain })
+    }));
+    var impIndexMap = d.Improvements.Select((imp, idx) => (imp, idx)).ToDictionary(x => x.imp, x => x.idx);
 }
 
 <style>
@@ -66,11 +85,19 @@
     .qm-yield-bar { height: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden; min-width: 70px; }
     .qm-yield-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #14b8a6, #22c55e); }
     .qm-div-chip { font-size: .68rem; font-weight: 800; padding: .15rem .5rem; border-radius: 6px; background: #eef2ff; color: #4338ca; }
-    .qm-imp { border: 1px solid #e2e8f0; border-radius: 14px; padding: .85rem 1rem; margin-bottom: .7rem; background: #fff; }
-    .qm-imp:hover { border-color: #a5b4fc; box-shadow: 0 8px 18px -12px rgba(67,56,202,.35); }
-    .qm-imp .qm-delta { font-weight: 800; font-size: .95rem; }
+    .qm-imp { border: 1px solid #e2e8f0; border-radius: 14px; margin-bottom: .75rem; background: #fff; overflow: hidden; }
+    .qm-imp-head { padding: .85rem 1rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: .6rem; transition: background .15s; }
+    .qm-imp-head:hover { background: #f8fafc; }
+    .qm-imp-head .qm-chev { transition: transform .2s; display: inline-block; color: #64748b; }
+    .qm-imp-head[aria-expanded="true"] .qm-chev { transform: rotate(90deg); }
+    .qm-imp-list { border-top: 1px solid #f1f5f9; background: #fcfdff; }
+    .qm-imp-item { padding: .7rem 1rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: .6rem; transition: background .15s; }
+    .qm-imp-item:last-child { border-bottom: 0; }
+    .qm-imp-item:hover { background: #eef2ff; }
+    .qm-imp .qm-delta { font-weight: 800; font-size: .92rem; }
     .qm-spark { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .45rem; }
     .qm-spark span { font-size: .7rem; padding: .15rem .45rem; border-radius: 6px; background: #f0fdf4; color: #15803d; font-weight: 700; }
+    .qm-spark span.base { background: #f1f5f9; color: #475569; font-weight: 600; }
     .qm-empty { padding: 2.5rem 1rem; text-align: center; color: #64748b; }
 </style>
 
@@ -258,44 +285,77 @@ else if (d.ErrorMessage != null)
             <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#impReclaim" type="button">Reclaim Hrs <span class="badge text-bg-light">@reclaimImps.Count</span></button></li>
         </ul>
         <div class="tab-content">
+            @{ int impGroupIdx = 0; }
             @foreach (var (paneId, list, isYield) in new[] { ("impYield", yieldImps, true), ("impRework", reworkImps, false), ("impReclaim", reclaimImps, false) })
             {
+                var grouped = list.GroupBy(i => (i.Division, i.GroupKey)).ToList();
                 <div class="tab-pane fade @(paneId == "impYield" ? "show active" : "")" id="@paneId">
-                    @if (list.Count == 0)
+                    @if (grouped.Count == 0)
                     {
                         <div class="qm-empty">Belum ada item yang memenuhi kriteria.</div>
                     }
-                    @foreach (var imp in list)
+                    @foreach (var grp in grouped)
                     {
+                        var groupEntry = grp.FirstOrDefault(x => x.Level == "Group");
+                        var devEntries = grp.Where(x => x.Level == "Device").ToList();
+                        var headline = groupEntry ?? devEntries.First();
+                        var cid = $"qmiGrp{impGroupIdx++}";
                         <div class="qm-imp">
-                            <div class="d-flex justify-content-between gap-2">
+                            <div class="qm-imp-head" data-bs-toggle="collapse" data-bs-target="#@cid" aria-expanded="false">
                                 <div class="min-w-0">
-                                    <div class="d-flex align-items-center gap-2 mb-1">
-                                        <span class="qm-div-chip">@imp.Division</span>
-                                        <span class="badge @(imp.Level == "Group" ? "text-bg-primary" : "text-bg-secondary")">@imp.Level</span>
-                                        <span class="badge text-bg-success">@imp.SustainMonths bln konsisten</span>
+                                    <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
+                                        <span class="qm-chev">▸</span>
+                                        <span class="qm-div-chip">@grp.Key.Division</span>
+                                        @if (groupEntry != null) { <span class="badge text-bg-primary">Group</span> }
+                                        @if (devEntries.Count > 0) { <span class="badge text-bg-light border text-dark">@devEntries.Count device</span> }
+                                        <span class="badge text-bg-success">@headline.SustainMonths bln</span>
                                     </div>
-                                    <div class="fw-semibold text-truncate" title="@imp.Name">@imp.Name</div>
-                                    @if (imp.GroupName != null) { <div class="small text-muted text-truncate">@imp.GroupName</div> }
+                                    <div class="fw-bold text-truncate" title="@grp.Key.GroupKey">@grp.Key.GroupKey</div>
+                                    <div class="small text-muted">Klik untuk detail &amp; grafik bukti</div>
                                 </div>
                                 <div class="text-end text-nowrap">
                                     @if (isYield)
                                     {
-                                        <div class="qm-delta text-success">+@imp.Delta.ToString("0.00", inv) pp</div>
-                                        <div class="small text-muted">@imp.Baseline.ToString("0.00", inv)% → @imp.Current.ToString("0.00", inv)%</div>
+                                        <div class="qm-delta text-success">+@headline.Delta.ToString("0.00", inv) pp</div>
+                                        <div class="small text-muted">@headline.Baseline.ToString("0.00", inv)% → @headline.Current.ToString("0.00", inv)%</div>
                                     }
                                     else
                                     {
-                                        <div class="qm-delta text-success">@imp.DeltaPercent.ToString("0.0", inv)%</div>
-                                        <div class="small text-muted">@imp.Baseline.ToString("#,0.0", inv) → @imp.Current.ToString("#,0.0", inv) hrs/bln</div>
+                                        <div class="qm-delta text-success">@headline.DeltaPercent.ToString("0.0", inv)%</div>
+                                        <div class="small text-muted">@headline.Baseline.ToString("#,0.0", inv) → @headline.Current.ToString("#,0.0", inv)h</div>
                                     }
                                 </div>
                             </div>
-                            <div class="small text-muted mt-1">Baseline @imp.BaselineLabel · Sustain @imp.SustainLabel</div>
-                            <div class="qm-spark">
-                                @foreach (var r in imp.Recent)
+                            <div class="collapse qm-imp-list" id="@cid">
+                                @if (groupEntry != null)
                                 {
-                                    <span>@r.Label: @(isYield ? r.Value.ToString("0.00", inv) + "%" : r.Value.ToString("#,0.0", inv) + "h")</span>
+                                    <div class="qm-imp-item" data-qm-proof="@impIndexMap[groupEntry]">
+                                        <div class="min-w-0">
+                                            <span class="badge text-bg-primary me-1">Group Summary</span>
+                                            <span class="fw-semibold">@groupEntry.Name</span>
+                                            <div class="small text-muted">@groupEntry.SustainMonths bln konsisten · klik lihat trend</div>
+                                        </div>
+                                        <div class="text-end text-nowrap">
+                                            <span class="badge text-bg-success">@(isYield ? $"+{groupEntry.Delta.ToString("0.00", inv)} pp" : $"{groupEntry.DeltaPercent.ToString("0.0", inv)}%")</span>
+                                            <span class="small text-primary ms-1">📈</span>
+                                        </div>
+                                    </div>
+                                }
+                                @foreach (var dv in devEntries)
+                                {
+                                    <div class="qm-imp-item" data-qm-proof="@impIndexMap[dv]">
+                                        <div class="min-w-0">
+                                            <div class="fw-semibold text-truncate" title="@dv.Name">@dv.Name</div>
+                                            <div class="small text-muted">
+                                                @(isYield ? $"{dv.Baseline.ToString("0.00", inv)}% → {dv.Current.ToString("0.00", inv)}%" : $"{dv.Baseline.ToString("#,0.0", inv)}h → {dv.Current.ToString("#,0.0", inv)}h")
+                                                · @dv.SustainMonths bln konsisten
+                                            </div>
+                                        </div>
+                                        <div class="text-end text-nowrap">
+                                            <span class="badge text-bg-success">@(isYield ? $"+{dv.Delta.ToString("0.00", inv)} pp" : $"{dv.DeltaPercent.ToString("0.0", inv)}%")</span>
+                                            <span class="small text-primary ms-1">📈</span>
+                                        </div>
+                                    </div>
                                 }
                             </div>
                         </div>
@@ -304,8 +364,36 @@ else if (d.ErrorMessage != null)
             }
         </div>
         <div class="small text-muted mt-3 border-top pt-2">
-            Kriteria: Final Yield (Overall Yield) tiap bulan ≥ baseline + @QualityRepository.MinYieldGainPp.ToString("0.0", inv) pp (min @QualityRepository.MinMonthlyQtyIn.ToString("0", inv) pcs/bln).
+            Kriteria: Final Yield (Overall Yield) tiap bulan ≥ baseline + @QualityRepository.MinYieldGainPp.ToString("0.0", inv) pp (poin persentase, min @QualityRepository.MinMonthlyQtyIn.ToString("0", inv) pcs/bln).
             Rework/Reclaim hours tiap bulan ≤ baseline − @((QualityRepository.MinHoursReduction * 100).ToString("0", inv))%. Bulan berjalan tidak dihitung.
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="qmProofModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:18px;overflow:hidden;">
+            <div class="modal-header border-bottom">
+                <div class="min-w-0">
+                    <div class="d-flex align-items-center gap-2 mb-1" id="qmProofBadges"></div>
+                    <h5 class="modal-title fw-bold mb-0 text-truncate" id="qmProofTitle">Improvement Trend</h5>
+                    <div class="small text-muted" id="qmProofSub"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 mb-3 text-center">
+                    <div class="col-4"><div class="p-2 rounded bg-light"><div class="small text-muted">Baseline (6 bln)</div><div class="fw-bold fs-5" id="qmProofBase">-</div></div></div>
+                    <div class="col-4"><div class="p-2 rounded bg-success-subtle"><div class="small text-success">Sustain Avg</div><div class="fw-bold fs-5 text-success" id="qmProofCurr">-</div></div></div>
+                    <div class="col-4"><div class="p-2 rounded bg-primary-subtle"><div class="small text-primary">Improvement</div><div class="fw-bold fs-5 text-primary" id="qmProofDelta">-</div></div></div>
+                </div>
+                <div style="position:relative;height:270px;"><canvas id="qmProofChart"></canvas></div>
+                <div class="qm-spark mt-3" id="qmProofPills"></div>
+            </div>
+            <div class="modal-footer border-top py-2">
+                <a id="qmProofLink" href="#" class="btn btn-sm btn-primary">Filter di Dashboard</a>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+            </div>
         </div>
     </div>
 </div>
@@ -358,6 +446,71 @@ else if (d.ErrorMessage != null)
                 setMode(btn.dataset.qmMode);
             }));
             setMode('hours');
+
+            // Improvement proof trend modal
+            const improvements = @Html.Raw(improvementsJson);
+            const proofModalEl = document.getElementById('qmProofModal');
+            let proofChart = null;
+            document.querySelectorAll('[data-qm-proof]').forEach(el => el.addEventListener('click', () => {
+                const item = improvements[Number(el.dataset.qmProof)];
+                if (!item) return;
+                const isY = item.metric === 'Yield';
+                const unit = isY ? '%' : ' hrs';
+                const fmt = v => isY ? `${Number(v).toFixed(2)}%` : `${Number(v).toFixed(1)}h`;
+
+                document.getElementById('qmProofBadges').innerHTML =
+                    `<span class="qm-div-chip">${item.division}</span>` +
+                    `<span class="badge ${item.level === 'Group' ? 'text-bg-primary' : 'text-bg-secondary'}">${item.level}</span>` +
+                    `<span class="badge text-bg-success">${item.sustainMonths} bln konsisten</span>`;
+                document.getElementById('qmProofTitle').textContent = item.name;
+                document.getElementById('qmProofSub').textContent = `Group: ${item.group} · Baseline ${item.baselineLabel} vs Sustain ${item.sustainLabel}`;
+                document.getElementById('qmProofBase').textContent = fmt(item.baseline);
+                document.getElementById('qmProofCurr').textContent = fmt(item.current);
+                document.getElementById('qmProofDelta').textContent = isY ? `+${Number(item.delta).toFixed(2)} pp` : `${Number(item.deltaPercent).toFixed(1)}%`;
+
+                const params = new URLSearchParams({ Division: item.division, Group: item.group });
+                if (item.deviceCode) params.set('Device', item.deviceCode);
+                document.getElementById('qmProofLink').href = `@Url.Page("/Quality/Index")?${params.toString()}`;
+
+                document.getElementById('qmProofPills').innerHTML = item.history
+                    .map(h => `<span class="${h.isSustain ? '' : 'base'}">${h.label}: ${fmt(h.value)}</span>`).join('');
+
+                if (proofChart) proofChart.destroy();
+                proofChart = new Chart(document.getElementById('qmProofChart'), {
+                    type: isY ? 'line' : 'bar',
+                    data: {
+                        labels: item.history.map(h => h.label),
+                        datasets: [
+                            {
+                                label: isY ? 'Final Yield (%)' : (item.metric === 'ReworkHours' ? 'Rework Hours' : 'Reclaim Hours'),
+                                data: item.history.map(h => h.value),
+                                borderColor: '#16a34a',
+                                backgroundColor: item.history.map(h => h.isSustain ? '#22c55e' : '#94a3b8'),
+                                pointBackgroundColor: item.history.map(h => h.isSustain ? '#16a34a' : '#64748b'),
+                                pointRadius: 5,
+                                borderRadius: 6,
+                                tension: .25
+                            },
+                            {
+                                type: 'line',
+                                label: `Baseline Avg (${fmt(item.baseline)})`,
+                                data: item.history.map(() => item.baseline),
+                                borderColor: '#ef4444',
+                                borderDash: [6, 4],
+                                pointRadius: 0,
+                                borderWidth: 2
+                            }
+                        ]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}${unit}` } } },
+                        scales: { y: { beginAtZero: !isY, ticks: { callback: v => isY ? v + '%' : v + 'h' } } }
+                    }
+                });
+
+                bootstrap.Modal.getOrCreateInstance(proofModalEl).show();
+            }));
         })();
     </script>
 }

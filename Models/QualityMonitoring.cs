@@ -97,6 +97,8 @@ public sealed class QualityGroupRow
 
 public enum QualityMetric { Yield, ReworkHours, ReclaimHours }
 
+public sealed record QualityHistoryPoint(string Label, decimal Value, bool IsSustain);
+
 // Sustained improvement: 6-month baseline vs the latest 2-3 consecutive months
 public sealed class QualityImprovement
 {
@@ -104,6 +106,7 @@ public sealed class QualityImprovement
     public string Level { get; init; } = "Device";
     public string Division { get; init; } = "";
     public string Name { get; init; } = "";
+    public string? DeviceCode { get; init; }
     public string? GroupName { get; init; }
     public decimal Baseline { get; init; }
     public decimal Current { get; init; }
@@ -111,7 +114,9 @@ public sealed class QualityImprovement
     public string BaselineLabel { get; init; } = "";
     public string SustainLabel { get; init; } = "";
     public List<(string Label, decimal Value)> Recent { get; init; } = [];
+    public List<QualityHistoryPoint> History { get; init; } = [];
 
+    public string GroupKey => Level == "Group" ? Name : (GroupName ?? "(Ungrouped)");
     public decimal Delta => Current - Baseline;
     public decimal DeltaPercent => Baseline != 0 ? Math.Round((Current - Baseline) * 100m / Baseline, 1) : 0;
 }

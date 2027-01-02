@@ -166,7 +166,16 @@ END;";
 
         try
         {
-            var files = Directory.EnumerateFiles(rootFolder, "*.xlsx", SearchOption.AllDirectories)
+            // IgnoreInaccessible + MaxRecursionDepth prevents UI hangs/errors on large or protected roots
+            var opts = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                MaxRecursionDepth = 3,
+                AttributesToSkip = FileAttributes.System | FileAttributes.Hidden
+            };
+
+            var files = Directory.EnumerateFiles(rootFolder, "*.xlsx", opts)
                 .Where(f => !Path.GetFileName(f).StartsWith("~$", StringComparison.OrdinalIgnoreCase))
                 .Where(f =>
                 {
@@ -174,6 +183,7 @@ END;";
                     return name.Contains("Savings Tracker", StringComparison.OrdinalIgnoreCase)
                         || (name.Contains("AMCI", StringComparison.OrdinalIgnoreCase) && name.Contains("Batam", StringComparison.OrdinalIgnoreCase));
                 })
+                .Take(200)
                 .OrderByDescending(f => ComputeFilePeriodSortKey(f))
                 .ThenByDescending(File.GetLastWriteTime)
                 .ToList();
@@ -193,18 +203,28 @@ END;";
         if (string.IsNullOrWhiteSpace(userProfile) || !Directory.Exists(userProfile))
             return null;
 
-        string[] candidates =
+        var candidates = new List<string>
         {
-            Path.Combine(userProfile, "Excelitas Technologies Corp", "AM - Master AMCI Project Saving Tracker"),
             Path.Combine(userProfile, "Excelitas Technologies Corp", "AM - Master AMCI Project Saving Tracker", "FY26"),
-            Path.Combine(userProfile, "OneDrive - Excelitas Technologies Corp", "Master AMCI Project Saving Tracker"),
-            Path.Combine(userProfile, "OneDrive - Excelitas Technologies Corp", "Personal", "5. Project")
+            Path.Combine(userProfile, "Excelitas Technologies Corp", "AM - Master AMCI Project Saving Tracker"),
+            Path.Combine(userProfile, "OneDrive - Excelitas Technologies Corp", "Master AMCI Project Saving Tracker")
         };
 
-        foreach (var path in candidates)
+        string? odComm = Environment.GetEnvironmentVariable("OneDriveCommercial");
+        if (!string.IsNullOrWhiteSpace(odComm))
         {
-            if (Directory.Exists(path) && DiscoverMonthlyFiles(path).Count > 0)
-                return path;
+            candidates.Add(Path.Combine(odComm, "AM - Master AMCI Project Saving Tracker", "FY26"));
+            candidates.Add(Path.Combine(odComm, "Master AMCI Project Saving Tracker"));
+        }
+
+        foreach (var path in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                if (Directory.Exists(path) && DiscoverMonthlyFiles(path).Count > 0)
+                    return path;
+            }
+            catch { }
         }
         return null;
     }
@@ -307,7 +327,7 @@ END;";
                     AllowAutoRedirect = true,
                     AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
                 };
-                using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(45) };
+                using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) };
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("CISyncHub/1.0");
 
                 using var resp = await client.GetAsync(downloadUrl, cancellationToken);
@@ -340,7 +360,7 @@ END;";
                     return await SyncFileAsync(browserDownloaded, cancellationToken);
                 }
 
-                result.ErrorMessage = "SharePoint requires Microsoft 365 SSO (HTTP 403). File did not arrive in Downloads within 25s. Tip: Click 'Sync' once in SharePoint to map via OneDrive, or pick the downloaded .xlsx file in Option 1.";
+                result.ErrorMessage = "SharePoint requires Microsoft 365 SSO (HTTP 403). File did not arrive in Downloads within 5 minutes. Tip: Click 'Sync' once in SharePoint to map via OneDrive, or pick the downloaded .xlsx file in Option 1.";
                 _logger($"⚠️ {result.ErrorMessage}");
                 return result;
             }
@@ -458,9 +478,12 @@ END;";
             return null;
         }
 
-        for (int i = 0; i < 25; i++)
+        // Watch Downloads up to 5 minutes (300s) for browser-authenticated SharePoint download
+        for (int i = 0; i < 300; i++)
         {
             await Task.Delay(1000, ct);
+            if (i > 0 && i % 30 == 0)
+                _logger($"⏳ Waiting for SharePoint download in Downloads... ({i}s / 300s)");
             var candidate = Directory.EnumerateFiles(downloads, "*.xlsx")
                 .Where(f => !Path.GetFileName(f).StartsWith("~$", StringComparison.OrdinalIgnoreCase))
                 .Where(f => !before.Contains(f) || File.GetLastWriteTime(f) >= startedAt)

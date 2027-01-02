@@ -20,8 +20,9 @@ internal static class Program
     [DllImport("kernel32.dll")]
     private static extern bool AllocConsole();
 
+    // Synchronous STA Main is required for WinForms COM dialogs (FolderBrowserDialog / OpenFileDialog)
     [STAThread]
-    static async Task<int> Main(string[] args)
+    static int Main(string[] args)
     {
         bool runAll = args.Any(a => a.Equals("--sync-all", StringComparison.OrdinalIgnoreCase) || a.Equals("-all", StringComparison.OrdinalIgnoreCase));
         bool runYield = args.Any(a => a.Equals("--sync-yield", StringComparison.OrdinalIgnoreCase) || a.Equals("-yield", StringComparison.OrdinalIgnoreCase));
@@ -43,7 +44,8 @@ internal static class Program
             Console.WriteLine("   CI Sync Hub - Automated Headless Synchronization Runner");
             Console.WriteLine("============================================================");
 
-            return await RunHeadlessAsync(runAll, runYield, runEmployee, runDemand, runWip, runSavings, runTest, args);
+            return RunHeadlessAsync(runAll, runYield, runEmployee, runDemand, runWip, runSavings, runTest, args)
+                .GetAwaiter().GetResult();
         }
 
         ApplicationConfiguration.Initialize();

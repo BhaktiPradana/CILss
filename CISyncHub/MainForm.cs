@@ -62,6 +62,25 @@ public partial class MainForm : Form
         InitializeTrayAndTimer();
         LoadSettings();
         WireEvents();
+        Shown += async (s, e) => await InitializeStartupScansAsync();
+    }
+
+    // Run filesystem/OneDrive scans asynchronously after window is shown so UI never freezes
+    private async Task InitializeStartupScansAsync()
+    {
+        await RefreshZv28DetectedFileLabelAsync();
+
+        bool rootExists = await Task.Run(() => Directory.Exists(_savingsRootFolder));
+        if (!rootExists)
+        {
+            string? detected = await Task.Run(SavingsTrackerSyncService.AutoDetectOneDriveSavingsFolder);
+            if (!string.IsNullOrWhiteSpace(detected))
+            {
+                _savingsRootFolder = detected;
+                txtSavingsRootFolder.Text = detected;
+            }
+        }
+        await RefreshSavingsFilesListAsync();
     }
 
     private void InitializeTrayAndTimer()
@@ -162,16 +181,8 @@ public partial class MainForm : Form
             _diagService = new ConnectionDiagnosticService(LogMessage);
 
             txtZv28Folder.Text = _zv28FolderPath;
-            RefreshZv28DetectedFileLabel();
-
-            if (!Directory.Exists(_savingsRootFolder))
-            {
-                string? detected = SavingsTrackerSyncService.AutoDetectOneDriveSavingsFolder();
-                if (!string.IsNullOrWhiteSpace(detected)) _savingsRootFolder = detected;
-            }
             txtSavingsRootFolder.Text = _savingsRootFolder;
             txtSavingsSharePointUrl.Text = _savingsSharePointUrl;
-            RefreshSavingsFilesList();
 
             nudHour.Value = Math.Clamp(_scheduleHour, 0, 23);
             nudMinute.Value = Math.Clamp(_scheduleMinute, 0, 59);
@@ -241,7 +252,6 @@ public partial class MainForm : Form
         // Header & Control Center
         btnHeaderSyncAll.Click += async (s, e) => await RunSyncAllAsync();
         btnHeaderTestConn.Click += async (s, e) => await RunDiagnosticsAsync();
-        btnSyncAll.Click += async (s, e) => await RunSyncAllAsync();
 
         btnDashSyncEmployee.Click += async (s, e) => await RunEmployeeSyncAsync();
         btnDashSyncMaster.Click += async (s, e) => await RunMasterDataSyncAsync();
@@ -270,6 +280,7 @@ public partial class MainForm : Form
 
         // Yield Tab
         btnSyncYield.Click += async (s, e) => await RunYieldSyncAsync();
+        btnRebuildQuality.Click += async (s, e) => await RunQualityBackfillAsync();
         btnVerifyYieldTable.Click += async (s, e) => await VerifyTableAsync(() => _yieldService!.EnsureDestinationTableExistsAsync(), "CI_Yield");
         rbToday.CheckedChanged += (s, e) => OnDatePresetChanged();
         rbYesterday.CheckedChanged += (s, e) => OnDatePresetChanged();
@@ -320,85 +331,138 @@ public partial class MainForm : Form
         };
 
         // Weekly Demand Tab
-        btnBrowseZv28Folder.Click += (s, e) =>
+        btnBrowseZv28Folder.Click += async (s, e) =>
         {
-            using var fbd = new FolderBrowserDialog { Description = "Select ZV28 Weekly Demand Folder", SelectedPath = Directory.Exists(_zv28FolderPath) ? _zv28FolderPath : "" };
-            if (fbd.ShowDialog() == DialogResult.OK)
+            try
             {
-                _zv28FolderPath = fbd.SelectedPath;
-                _selectedZv28File = null;
-                txtZv28Folder.Text = _zv28FolderPath;
-                RefreshZv28DetectedFileLabel();
+                string initial = await SafeInitialDirAsync(_zv28FolderPath);
+                using var fbd = new FolderBrowserDialog
+                {
+                    Description = "Select ZV28 Weekly Demand Folder",
+                    UseDescriptionForTitle = true,
+                    InitialDirectory = initial
+                };
+                if (fbd.ShowDialog(this) == DialogResult.OK)
+                {
+                    _zv28FolderPath = fbd.SelectedPath;
+                    _selectedZv28File = null;
+                    txtZv28Folder.Text = _zv28FolderPath;
+                    await RefreshZv28DetectedFileLabelAsync();
+                }
             }
+            catch (Exception ex) { LogMessage($"❌ Browse ZV28 folder failed: {ex.Message}"); }
         };
-        btnBrowseZv28File.Click += (s, e) =>
+        btnBrowseZv28File.Click += async (s, e) =>
         {
-            using var ofd = new OpenFileDialog { Title = "Select ZV28 Excel File", Filter = "Excel Files (*.xlsx)|*.xlsx", InitialDirectory = Directory.Exists(_zv28FolderPath) ? _zv28FolderPath : "" };
-            if (ofd.ShowDialog() == DialogResult.OK)
+            try
             {
-                _selectedZv28File = ofd.FileName;
-                _zv28FolderPath = Path.GetDirectoryName(ofd.FileName) ?? _zv28FolderPath;
-                txtZv28Folder.Text = _zv28FolderPath;
-                RefreshZv28DetectedFileLabel();
+                string initial = await SafeInitialDirAsync(_zv28FolderPath);
+                using var ofd = new OpenFileDialog
+                {
+                    Title = "Select ZV28 Excel File",
+                    Filter = "Excel Files (*.xlsx)|*.xlsx",
+                    InitialDirectory = initial
+                };
+                if (ofd.ShowDialog(this) == DialogResult.OK)
+                {
+                    _selectedZv28File = ofd.FileName;
+                    _zv28FolderPath = Path.GetDirectoryName(ofd.FileName) ?? _zv28FolderPath;
+                    txtZv28Folder.Text = _zv28FolderPath;
+                    await RefreshZv28DetectedFileLabelAsync();
+                }
             }
+            catch (Exception ex) { LogMessage($"❌ Browse ZV28 file failed: {ex.Message}"); }
         };
-        txtZv28Folder.Leave += (s, e) => { _zv28FolderPath = txtZv28Folder.Text.Trim(); RefreshZv28DetectedFileLabel(); };
+        txtZv28Folder.Leave += async (s, e) => { _zv28FolderPath = txtZv28Folder.Text.Trim(); await RefreshZv28DetectedFileLabelAsync(); };
         btnSyncWeeklyDemand.Click += async (s, e) => await RunWeeklyDemandSyncAsync();
         btnVerifyWeeklyDemandTable.Click += async (s, e) => await VerifyTableAsync(() => _demandService!.EnsureDestinationTableExistsAsync(), "CI_WeeklyDemand");
 
         // AMCI Savings Tracker Tab
-        btnBrowseSavingsFolder.Click += (s, e) =>
+        btnBrowseSavingsFolder.Click += async (s, e) =>
         {
-            using var fbd = new FolderBrowserDialog
+            try
             {
-                Description = "Select Root Folder containing monthly subfolders (e.g. FY26 / 01 - January .. 12 - December)",
-                SelectedPath = Directory.Exists(_savingsRootFolder) ? _savingsRootFolder : ""
-            };
-            if (fbd.ShowDialog() == DialogResult.OK)
+                string initial = await SafeInitialDirAsync(_savingsRootFolder);
+                using var fbd = new FolderBrowserDialog
+                {
+                    Description = "Select Root Folder containing monthly subfolders (e.g. FY26 / 01 - January .. 12 - December)",
+                    UseDescriptionForTitle = true,
+                    InitialDirectory = initial
+                };
+                if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
+                {
+                    _savingsRootFolder = fbd.SelectedPath;
+                    _selectedSavingsFile = null;
+                    txtSavingsRootFolder.Text = _savingsRootFolder;
+                    await RefreshSavingsFilesListAsync();
+                }
+            }
+            catch (Exception ex)
             {
-                _savingsRootFolder = fbd.SelectedPath;
-                _selectedSavingsFile = null;
-                txtSavingsRootFolder.Text = _savingsRootFolder;
-                RefreshSavingsFilesList();
+                LogMessage($"❌ Browse Root failed: {ex.Message}");
+                MessageBox.Show($"Could not open folder browser: {ex.Message}", "Browse Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         };
-        btnAutoDetectSavings.Click += (s, e) =>
+        btnAutoDetectSavings.Click += async (s, e) =>
         {
-            string? found = SavingsTrackerSyncService.AutoDetectOneDriveSavingsFolder();
-            if (!string.IsNullOrWhiteSpace(found))
+            try
             {
-                _savingsRootFolder = found;
-                _selectedSavingsFile = null;
-                txtSavingsRootFolder.Text = found;
-                RefreshSavingsFilesList();
-                LogMessage($"✅ Auto-detected OneDrive AMCI folder: {found}");
+                lblSavingsDetectedInfo.Text = "Scanning OneDrive folders...";
+                lblSavingsDetectedInfo.ForeColor = Color.FromArgb(37, 99, 235);
+                string? found = await Task.Run(SavingsTrackerSyncService.AutoDetectOneDriveSavingsFolder);
+                if (!string.IsNullOrWhiteSpace(found))
+                {
+                    _savingsRootFolder = found;
+                    _selectedSavingsFile = null;
+                    txtSavingsRootFolder.Text = found;
+                    await RefreshSavingsFilesListAsync();
+                    LogMessage($"✅ Auto-detected OneDrive AMCI folder: {found}");
+                }
+                else
+                {
+                    lblSavingsDetectedInfo.Text = "No synced OneDrive AMCI folder found. Use 'Browse Root...' or 'Pick Any .xlsx...'.";
+                    lblSavingsDetectedInfo.ForeColor = Color.FromArgb(180, 83, 9);
+                    MessageBox.Show("Could not find a synced OneDrive AMCI folder automatically. Use 'Browse Root...' or 'Pick Any .xlsx...'.", "Auto-Detect", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
             }
-            else
-            {
-                MessageBox.Show("Could not find a synced OneDrive AMCI folder automatically. Use 'Browse Root...' or 'Pick Any .xlsx...'.", "Auto-Detect", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
+            catch (Exception ex) { LogMessage($"❌ Auto-Detect failed: {ex.Message}"); }
         };
-        btnScanSavingsFiles.Click += (s, e) =>
+        btnScanSavingsFiles.Click += async (s, e) =>
         {
             _savingsRootFolder = txtSavingsRootFolder.Text.Trim();
             _selectedSavingsFile = null;
-            RefreshSavingsFilesList();
-        };
-        btnPickSavingsFile.Click += (s, e) =>
-        {
-            using var ofd = new OpenFileDialog
+            bool exists = await Task.Run(() => Directory.Exists(_savingsRootFolder));
+            if (!exists)
             {
-                Title = "Select Monthly AMCI Project Savings Tracker (.xlsx)",
-                Filter = "Excel Workbook (*.xlsx)|*.xlsx",
-                InitialDirectory = Directory.Exists(_savingsRootFolder) ? _savingsRootFolder : ""
-            };
-            if (ofd.ShowDialog() == DialogResult.OK)
-            {
-                _selectedSavingsFile = ofd.FileName;
-                lblSavingsDetectedInfo.Text = $"Manual file selected: {Path.GetFileName(_selectedSavingsFile)}";
-                lblSavingsDetectedInfo.ForeColor = Color.FromArgb(37, 99, 235);
-                UpdateCardStatus(lblCardSavingsStatus, $"File: {Path.GetFileName(_selectedSavingsFile)}", Color.FromArgb(37, 99, 235));
+                MessageBox.Show($"Folder does not exist:\n{_savingsRootFolder}", "Folder Not Found", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
+            await RefreshSavingsFilesListAsync();
+        };
+        btnPickSavingsFile.Click += async (s, e) =>
+        {
+            try
+            {
+                string initial = await SafeInitialDirAsync(_savingsRootFolder);
+                using var ofd = new OpenFileDialog
+                {
+                    Title = "Select Monthly AMCI Project Savings Tracker (.xlsx)",
+                    Filter = "Excel Workbook (*.xlsx)|*.xlsx",
+                    InitialDirectory = initial
+                };
+                if (ofd.ShowDialog(this) == DialogResult.OK)
+                {
+                    _selectedSavingsFile = ofd.FileName;
+                    _discoveredSavingsFiles = new List<string> { _selectedSavingsFile };
+                    cboSavingsMonthlyFiles.Items.Clear();
+                    cboSavingsMonthlyFiles.Items.Add($"[Manual] {Path.GetFileName(_selectedSavingsFile)}");
+                    cboSavingsMonthlyFiles.SelectedIndex = 0;
+                    lblSavingsDetectedInfo.Text = $"Manual file selected: {Path.GetFileName(_selectedSavingsFile)}";
+                    lblSavingsDetectedInfo.ForeColor = Color.FromArgb(37, 99, 235);
+                    UpdateCardStatus(lblCardSavingsStatus, $"File: {Path.GetFileName(_selectedSavingsFile)}", Color.FromArgb(37, 99, 235));
+                }
+            }
+            catch (Exception ex) { LogMessage($"❌ Pick file failed: {ex.Message}"); }
         };
         cboSavingsMonthlyFiles.SelectedIndexChanged += (s, e) =>
         {
@@ -556,14 +620,18 @@ public partial class MainForm : Form
             });
             await RunStep(7, "Weekly Demand (ZV28)", async () =>
             {
-                if (!string.IsNullOrWhiteSpace(DemandSyncService.FindLatestZv28File(_zv28FolderPath)) || (!string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File)))
+                string? zvFile = await Task.Run(() =>
+                    (!string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File))
+                        ? _selectedZv28File
+                        : DemandSyncService.FindLatestZv28File(_zv28FolderPath));
+                if (!string.IsNullOrWhiteSpace(zvFile))
                     await RunWeeklyDemandSyncInternalAsync();
                 else
                     LogMessage("ℹ️ Step 7 skipped: ZV28 file not found in configured folder.");
             });
             await RunStep(8, "AMCI Savings Tracker", async () =>
             {
-                string? savFile = ResolveTargetSavingsFile();
+                string? savFile = await ResolveTargetSavingsFileAsync();
                 if (!string.IsNullOrWhiteSpace(savFile))
                     await RunSavingsTrackerSyncInternalAsync(fromUrl: false);
                 else if (!string.IsNullOrWhiteSpace(txtSavingsSharePointUrl.Text))
@@ -815,9 +883,10 @@ public partial class MainForm : Form
     {
         _demandService ??= new DemandSyncService(_destConnStr, LogMessage);
         UpdateCardStatus(lblCardDemandStatus, "Syncing...", Color.FromArgb(234, 88, 12));
-        string? file = !string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File)
-            ? _selectedZv28File
-            : DemandSyncService.FindLatestZv28File(_zv28FolderPath);
+        string? file = await Task.Run(() =>
+            !string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File)
+                ? _selectedZv28File
+                : DemandSyncService.FindLatestZv28File(_zv28FolderPath));
 
         var res = !string.IsNullOrWhiteSpace(file)
             ? await _demandService.SyncFileAsync(file)
@@ -862,7 +931,7 @@ public partial class MainForm : Form
         }
         else
         {
-            string? targetFile = ResolveTargetSavingsFile();
+            string? targetFile = await ResolveTargetSavingsFileAsync();
             if (!string.IsNullOrWhiteSpace(targetFile))
                 res = await _savingsService.SyncFileAsync(targetFile);
             else
@@ -875,41 +944,66 @@ public partial class MainForm : Form
         return res;
     }
 
-    private string? ResolveTargetSavingsFile()
+    private Task<string?> ResolveTargetSavingsFileAsync() => Task.Run(() =>
     {
         if (!string.IsNullOrWhiteSpace(_selectedSavingsFile) && File.Exists(_selectedSavingsFile))
             return _selectedSavingsFile;
         return SavingsTrackerSyncService.FindLatestSavingsFile(_savingsRootFolder);
-    }
+    });
 
-    private void RefreshSavingsFilesList()
+    private static Task<string> SafeInitialDirAsync(string? path) => Task.Run(() =>
     {
-        _discoveredSavingsFiles = SavingsTrackerSyncService.DiscoverMonthlyFiles(_savingsRootFolder);
-        cboSavingsMonthlyFiles.Items.Clear();
-
-        foreach (var path in _discoveredSavingsFiles)
+        try
         {
-            string parentName = Directory.GetParent(path)?.Name ?? "";
-            cboSavingsMonthlyFiles.Items.Add($"[{parentName}] {Path.GetFileName(path)}");
+            if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path)) return path;
         }
+        catch { }
+        return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    });
 
-        if (_discoveredSavingsFiles.Count > 0)
+    private void RefreshSavingsFilesList() => _ = RefreshSavingsFilesListAsync();
+
+    private async Task RefreshSavingsFilesListAsync()
+    {
+        string folder = _savingsRootFolder;
+        lblSavingsDetectedInfo.Text = "Scanning folder...";
+        lblSavingsDetectedInfo.ForeColor = Color.FromArgb(37, 99, 235);
+        btnBrowseSavingsFolder.Enabled = btnScanSavingsFiles.Enabled = btnAutoDetectSavings.Enabled = false;
+
+        try
         {
-            cboSavingsMonthlyFiles.SelectedIndex = 0;
-            _selectedSavingsFile = _discoveredSavingsFiles[0];
-            lblSavingsDetectedInfo.Text = $"✅ Found {_discoveredSavingsFiles.Count} monthly file(s). Latest: {Path.GetFileName(_selectedSavingsFile)}";
-            lblSavingsDetectedInfo.ForeColor = Color.FromArgb(5, 150, 105);
-            UpdateCardStatus(lblCardSavingsStatus, $"Ready · {Path.GetFileName(_selectedSavingsFile)}", Color.FromArgb(5, 150, 105));
+            var found = await Task.Run(() => SavingsTrackerSyncService.DiscoverMonthlyFiles(folder));
+            _discoveredSavingsFiles = found;
+            cboSavingsMonthlyFiles.Items.Clear();
+
+            foreach (var path in _discoveredSavingsFiles)
+            {
+                string parentName = Directory.GetParent(path)?.Name ?? "";
+                cboSavingsMonthlyFiles.Items.Add($"[{parentName}] {Path.GetFileName(path)}");
+            }
+
+            if (_discoveredSavingsFiles.Count > 0)
+            {
+                cboSavingsMonthlyFiles.SelectedIndex = 0;
+                _selectedSavingsFile = _discoveredSavingsFiles[0];
+                lblSavingsDetectedInfo.Text = $"✅ Found {_discoveredSavingsFiles.Count} monthly file(s). Latest: {Path.GetFileName(_selectedSavingsFile)}";
+                lblSavingsDetectedInfo.ForeColor = Color.FromArgb(5, 150, 105);
+                UpdateCardStatus(lblCardSavingsStatus, $"Ready · {Path.GetFileName(_selectedSavingsFile)}", Color.FromArgb(5, 150, 105));
+            }
+            else
+            {
+                lblSavingsDetectedInfo.Text = "No '*Savings Tracker*.xlsx' found in root folder. Browse Root Folder, Pick .xlsx File, or use Option 2 SharePoint URL.";
+                lblSavingsDetectedInfo.ForeColor = Color.FromArgb(180, 83, 9);
+                UpdateCardStatus(lblCardSavingsStatus, "Ready (Pick folder/file/URL)", Color.FromArgb(100, 116, 139));
+            }
         }
-        else
+        finally
         {
-            lblSavingsDetectedInfo.Text = "No '*Savings Tracker*.xlsx' found in root folder. Browse Root Folder, Pick .xlsx File, or use Option 2 SharePoint URL.";
-            lblSavingsDetectedInfo.ForeColor = Color.FromArgb(180, 83, 9);
-            UpdateCardStatus(lblCardSavingsStatus, "Ready (Pick folder/file/URL)", Color.FromArgb(100, 116, 139));
+            btnBrowseSavingsFolder.Enabled = btnScanSavingsFiles.Enabled = btnAutoDetectSavings.Enabled = true;
         }
     }
 
-    private void RefreshZv28DetectedFileLabel()
+    private async Task RefreshZv28DetectedFileLabelAsync()
     {
         if (!string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File))
         {
@@ -919,7 +1013,8 @@ public partial class MainForm : Form
             return;
         }
 
-        string? latest = DemandSyncService.FindLatestZv28File(_zv28FolderPath);
+        string folder = _zv28FolderPath;
+        string? latest = await Task.Run(() => DemandSyncService.FindLatestZv28File(folder));
         if (!string.IsNullOrWhiteSpace(latest))
         {
             var snap = DemandSyncService.TryParseSnapshotDate(Path.GetFileName(latest));
@@ -1016,10 +1111,10 @@ public partial class MainForm : Form
 
         Control[] buttons =
         {
-            btnHeaderSyncAll, btnHeaderTestConn, btnSyncAll,
+            btnHeaderSyncAll, btnHeaderTestConn,
             btnDashSyncEmployee, btnDashSyncMaster, btnDashSyncYield, btnDashSyncIECycle,
             btnDashSyncProcessQty, btnDashSyncLiveWip, btnDashSyncDemand, btnDashSyncSavings,
-            btnSyncYield, btnVerifyYieldTable, btnSyncEmployee, btnVerifyEmpTable,
+            btnSyncYield, btnRebuildQuality, btnVerifyYieldTable, btnSyncEmployee, btnVerifyEmpTable,
             btnSyncMasterOnly, btnSyncIECycle, btnVerifyIECycleTable,
             btnSyncProcessQty, btnVerifyProcessQtyTable, btnSyncLiveWip, btnVerifyLiveWipTable,
             btnSyncWeeklyDemand, btnVerifyWeeklyDemandTable,
