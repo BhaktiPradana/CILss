@@ -31,6 +31,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/CapacitySimulator/Live");
     options.Conventions.AllowAnonymousToPage("/Shopfloor/Index");
     options.Conventions.AllowAnonymousToPage("/SavingsTracker/Index");
+    options.Conventions.AllowAnonymousToFolder("/Quality");
 });
 
 // Cookie authentication & session policy
