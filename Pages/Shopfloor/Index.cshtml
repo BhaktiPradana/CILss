@@ -533,7 +533,7 @@
                     else
                     {
                         <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 px-3 py-1 rounded-pill">
-                            🟢 Live CI_LiveWIP Connected · Last Sync: @(res.LastSyncDate?.ToString("dd MMM yyyy HH:mm") ?? "-")
+                            🟢 Live Shopfloor Connected · Last Sync: @(res.LastSyncDate?.ToString("dd MMM yyyy HH:mm") ?? "-")
                         </span>
                     }
                 </div>
@@ -543,7 +543,7 @@
                 <button type="button"
                         class="btn-wip-bell @(res.ActiveWipOverMaxCount > 0 ? "border-danger bg-danger bg-opacity-25" : "")"
                         onclick="openWipOverMaxModal();"
-                        title="Alert & History: WIP Actual melebihi batas WIP MAX (CI_WipAlertHistory)">
+                        title="Alert & History: WIP Actual melebihi batas WIP MAX">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
                         <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
                     </svg>
@@ -966,7 +966,7 @@
                     </div>
                     <h5 class="modal-title fw-bold mb-0">Daftar Device &amp; Process dengan Actual WIP Melebihi WIP MAX</h5>
                     <div class="small text-white-50">
-                        Sumber data permanen: <span class="font-monospace text-warning">[dbo].[CI_WipAlertHistory]</span> (dibandingkan terhadap <span class="font-monospace">CI_WeeklyDemand.WipMax</span>). Histori tetap tersimpan setiap jam.
+                        Histori alert tersimpan permanen setiap jam saat WIP aktual melebihi batas WIP Max.
                     </div>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>

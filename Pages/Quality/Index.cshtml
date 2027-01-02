@@ -84,7 +84,7 @@
             </div>
             <h1 class="h3 fw-bold mb-1">Yield, Rework &amp; Reclaim</h1>
             <div class="small text-white-50">
-                Source: <code class="text-info">CI_QualityMonthly</code> (AIS · MLS · OPTIC)
+                Divisions: AIS · MLS · OPTIC
                 @if (d.LastSync.HasValue) { <span> · Last sync @d.LastSync.Value.ToString("dd MMM yyyy HH:mm", inv)</span> }
                 @if (d.EvaluationMonth.HasValue) { <span> · Improvement check up to @d.EvaluationMonth.Value.ToString("MMM yyyy", inv)</span> }
             </div>
@@ -98,7 +98,7 @@
 
 @if (!d.TableExists)
 {
-    <div class="alert alert-warning">Tabel <code>CI_QualityMonthly</code> belum ada. Jalankan <code>database/Create_CI_QualityMonthly.sql</code> lalu sync dari CISyncHub (modul 3 / <code>--sync-quality</code>).</div>
+    <div class="alert alert-warning">Data Quality Monitoring belum tersedia. Silakan jalankan sinkronisasi data terlebih dahulu.</div>
 }
 else if (d.ErrorMessage != null)
 {
@@ -304,7 +304,7 @@ else if (d.ErrorMessage != null)
             }
         </div>
         <div class="small text-muted mt-3 border-top pt-2">
-            Kriteria: Yield (FPY) tiap bulan ≥ baseline + @QualityRepository.MinYieldGainPp.ToString("0.0", inv) pp (min @QualityRepository.MinMonthlyQtyIn.ToString("0", inv) pcs/bln).
+            Kriteria: Final Yield (Overall Yield) tiap bulan ≥ baseline + @QualityRepository.MinYieldGainPp.ToString("0.0", inv) pp (min @QualityRepository.MinMonthlyQtyIn.ToString("0", inv) pcs/bln).
             Rework/Reclaim hours tiap bulan ≤ baseline − @((QualityRepository.MinHoursReduction * 100).ToString("0", inv))%. Bulan berjalan tidak dihitung.
         </div>
     </div>

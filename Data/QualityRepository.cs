@@ -165,17 +165,17 @@ public sealed class QualityRepository(IDbConnectionFactory connectionFactory)
         if (metric == QualityMetric.Yield)
         {
             var baseAgg = QualityAggregateSum(baseMonths.Select(m => monthly[m]));
-            if (baseAgg.QtyIn <= 0 || baseAgg.Fpy == null) return null;
-            decimal baseline = baseAgg.Fpy.Value;
+            if (baseAgg.QtyIn <= 0 || baseAgg.OverallYield == null) return null;
+            decimal baseline = baseAgg.OverallYield.Value;
 
             var recent = new List<(string, decimal)>();
             foreach (var m in sustainMonths)
             {
                 var a = monthly[m];
-                if (a.QtyIn < MinMonthlyQtyIn || a.Fpy == null || a.Fpy.Value < baseline + MinYieldGainPp) return null;
-                recent.Add((Fmt(m), a.Fpy.Value));
+                if (a.QtyIn < MinMonthlyQtyIn || a.OverallYield == null || a.OverallYield.Value < baseline + MinYieldGainPp) return null;
+                recent.Add((Fmt(m), a.OverallYield.Value));
             }
-            var current = QualityAggregateSum(sustainMonths.Select(m => monthly[m])).Fpy ?? 0;
+            var current = QualityAggregateSum(sustainMonths.Select(m => monthly[m])).OverallYield ?? 0;
             return (baseline, current, baseStart, baseEnd, recent);
         }
         else

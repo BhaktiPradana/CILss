@@ -170,7 +170,7 @@
                     Tracking Actual &amp; Forecast (FCST) USD savings per project and department mapped from AMCI Reference Table.
                     @if (!string.IsNullOrWhiteSpace(d.SourceFile) && d.SourceFile != "-")
                     {
-                        <span class="ms-1 text-white-50">· Source: <strong class="text-white">@d.SourceFile</strong></span>
+                        <span class="ms-1 text-white-50">· @d.SourceFile</span>
                     }
                 </p>
             </div>
@@ -650,7 +650,7 @@
                 <div class="modal-body p-4">
                     <p class="small text-muted">
                         Pilih file bulanan <strong>Master AMCI Project Savings Tracker (.xlsx)</strong>.
-                        Sistem otomatis membaca sheet <code>Projects</code> &amp; mapping Department dari <code>Reference Table</code> (Product Line → Division), lalu memperbarui seluruh angka Actual &amp; FCST ($) di database <code>CI_LSS</code>.
+                        Sistem otomatis membaca sheet <code>Projects</code> &amp; mapping Department dari <code>Reference Table</code> (Product Line → Division), lalu memperbarui seluruh angka Actual &amp; FCST ($).
                     </p>
                     <div class="mb-3">
                         <label class="form-label fw-semibold small">File Excel (.xlsx)</label>
@@ -662,7 +662,7 @@
                 </div>
                 <div class="modal-footer border-0 pt-0">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary btn-sm fw-semibold px-3">Import &amp; Update Database</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold px-3">Import &amp; Update Data</button>
                 </div>
             </form>
         </div>

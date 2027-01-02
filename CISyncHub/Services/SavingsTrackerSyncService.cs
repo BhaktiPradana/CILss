@@ -271,44 +271,101 @@ END;";
             return result;
         }
 
+        string cleanUrl = sharePointUrl.Trim();
+        bool isFolderUrl = cleanUrl.Contains("/:f:/", StringComparison.OrdinalIgnoreCase)
+            || !ExtractFileNameFromUrl(cleanUrl).EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);
+
+        // 1. Resolve SharePoint URL directly to local OneDrive-synced path when available (avoids HTTP 403 SSO)
+        string? localMatch = TryResolveSharePointToLocalPath(cleanUrl);
+        if (!string.IsNullOrWhiteSpace(localMatch))
+        {
+            if (Directory.Exists(localMatch))
+            {
+                _logger($"✅ SharePoint folder mapped locally via OneDrive: {localMatch}");
+                return await SyncFromFolderAsync(localMatch, cancellationToken);
+            }
+            if (File.Exists(localMatch))
+            {
+                _logger($"✅ SharePoint file mapped locally via OneDrive: {localMatch}");
+                return await SyncFileAsync(localMatch, cancellationToken);
+            }
+        }
+
         string? tempFile = null;
         try
         {
-            string downloadUrl = BuildSharePointDownloadUrl(sharePointUrl.Trim());
-            string fileName = ExtractFileNameFromUrl(sharePointUrl.Trim());
-            _logger($"Downloading AMCI Savings Tracker from SharePoint: {fileName}...");
-
-            using var handler = new HttpClientHandler
+            string fileName = ExtractFileNameFromUrl(cleanUrl);
+            if (!isFolderUrl)
             {
-                UseDefaultCredentials = true,
-                Credentials = CredentialCache.DefaultCredentials,
-                AllowAutoRedirect = true,
-                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
-            };
-            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("CISyncHub/1.0");
+                string downloadUrl = BuildSharePointDownloadUrl(cleanUrl);
+                _logger($"Downloading AMCI Savings Tracker from SharePoint: {fileName}...");
 
-            using var resp = await client.GetAsync(downloadUrl, cancellationToken);
-            if (!resp.IsSuccessStatusCode)
-            {
-                result.ErrorMessage = $"SharePoint returned HTTP {(int)resp.StatusCode} ({resp.ReasonPhrase}). Tip: Click 'Sync' once in SharePoint to map the folder via OneDrive, then select that root folder in Option 1.";
+                using var handler = new HttpClientHandler
+                {
+                    UseDefaultCredentials = true,
+                    Credentials = CredentialCache.DefaultCredentials,
+                    AllowAutoRedirect = true,
+                    AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+                };
+                using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(45) };
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("CISyncHub/1.0");
+
+                using var resp = await client.GetAsync(downloadUrl, cancellationToken);
+                if (resp.IsSuccessStatusCode)
+                {
+                    byte[] bytes = await resp.Content.ReadAsByteArrayAsync(cancellationToken);
+                    if (bytes.Length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B)
+                    {
+                        tempFile = Path.Combine(Path.GetTempPath(), $"CISyncHub_{Guid.NewGuid():N}_{fileName}");
+                        await File.WriteAllBytesAsync(tempFile, bytes, cancellationToken);
+                        _logger($"✅ Downloaded {bytes.Length / 1024.0:N1} KB from SharePoint.");
+                        return await SyncFileAsync(tempFile, cancellationToken, displayFileName: fileName);
+                    }
+                }
+
+                // 2. Fallback: Windows WebDAV UNC path (uses cached Windows/Office session if WebClient is active)
+                string? webDavPath = TryBuildWebDavPath(cleanUrl);
+                if (!string.IsNullOrWhiteSpace(webDavPath) && File.Exists(webDavPath))
+                {
+                    _logger($"✅ Reading via SharePoint WebDAV: {fileName}");
+                    return await SyncFileAsync(webDavPath, cancellationToken, displayFileName: fileName);
+                }
+
+                // 3. Fallback: Open direct download in signed-in browser (Edge/Chrome) and auto-import from Downloads
+                _logger("⚠️ SharePoint requires Microsoft 365 browser sign-in (HTTP 403). Opening download in your signed-in browser...");
+                string? browserDownloaded = await DownloadViaBrowserAndWatchAsync(downloadUrl, fileName, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(browserDownloaded))
+                {
+                    _logger($"✅ Detected downloaded file in Downloads: {Path.GetFileName(browserDownloaded)}");
+                    return await SyncFileAsync(browserDownloaded, cancellationToken);
+                }
+
+                result.ErrorMessage = "SharePoint requires Microsoft 365 SSO (HTTP 403). File did not arrive in Downloads within 25s. Tip: Click 'Sync' once in SharePoint to map via OneDrive, or pick the downloaded .xlsx file in Option 1.";
                 _logger($"⚠️ {result.ErrorMessage}");
                 return result;
             }
-
-            byte[] bytes = await resp.Content.ReadAsByteArrayAsync(cancellationToken);
-            if (bytes.Length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B)
+            else
             {
-                result.ErrorMessage = "SharePoint returned an HTML sign-in page instead of the .xlsx file (MFA/SSO required). Tip: Click 'Sync' in SharePoint once to map it to OneDrive, then use Option 1 for automatic monthly folder discovery.";
+                // Folder URL (/:f:/) not synced to OneDrive yet — check WebDAV or open in browser & watch Downloads
+                string? webDavFolder = TryBuildWebDavPath(cleanUrl);
+                if (!string.IsNullOrWhiteSpace(webDavFolder) && Directory.Exists(webDavFolder))
+                {
+                    _logger($"✅ Reading SharePoint folder via WebDAV: {webDavFolder}");
+                    return await SyncFromFolderAsync(webDavFolder, cancellationToken);
+                }
+
+                _logger("ℹ️ SharePoint folder URL detected (not synced locally). Opening folder in browser — download the .xlsx or click 'Sync' to OneDrive...");
+                string? downloaded = await DownloadViaBrowserAndWatchAsync(cleanUrl, "Savings Tracker", cancellationToken);
+                if (!string.IsNullOrWhiteSpace(downloaded))
+                {
+                    _logger($"✅ Detected downloaded file in Downloads: {Path.GetFileName(downloaded)}");
+                    return await SyncFileAsync(downloaded, cancellationToken);
+                }
+
+                result.ErrorMessage = "SharePoint folder URL requires OneDrive Sync (HTTP 403 on direct API). Click 'Sync' in the opened SharePoint folder once so CISyncHub auto-reads every monthly folder locally.";
                 _logger($"⚠️ {result.ErrorMessage}");
                 return result;
             }
-
-            tempFile = Path.Combine(Path.GetTempPath(), $"CISyncHub_{Guid.NewGuid():N}_{fileName}");
-            await File.WriteAllBytesAsync(tempFile, bytes, cancellationToken);
-            _logger($"✅ Downloaded {bytes.Length / 1024.0:N1} KB from SharePoint.");
-
-            return await SyncFileAsync(tempFile, cancellationToken, displayFileName: fileName);
         }
         catch (Exception ex)
         {
@@ -324,6 +381,106 @@ END;";
                 try { File.Delete(tempFile); } catch { }
             }
         }
+    }
+
+    // Maps https://tenant.sharepoint.com/:f:/r/sites/Site/Lib/SubPath to local OneDrive synced folder/file
+    private static string? TryResolveSharePointToLocalPath(string url)
+    {
+        try
+        {
+            var uri = new Uri(url);
+            string decodedPath = Uri.UnescapeDataString(uri.AbsolutePath);
+            int sitesIdx = decodedPath.IndexOf("/sites/", StringComparison.OrdinalIgnoreCase);
+            if (sitesIdx < 0) return null;
+
+            string[] parts = decodedPath[(sitesIdx + 7)..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) return null;
+
+            string siteName = parts[0];
+            string libraryName = parts[1];
+            string subPath = parts.Length > 2 ? Path.Combine(parts.Skip(2).ToArray()) : "";
+
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var roots = new List<string>();
+            foreach (var env in new[] { "OneDriveCommercial", "OneDrive" })
+            {
+                string? val = Environment.GetEnvironmentVariable(env);
+                if (!string.IsNullOrWhiteSpace(val) && Directory.Exists(val)) roots.Add(val);
+            }
+            string corpRoot = Path.Combine(userProfile, "Excelitas Technologies Corp");
+            if (Directory.Exists(corpRoot)) roots.Add(corpRoot);
+
+            foreach (var root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                string direct = Path.Combine(root, $"{siteName} - {libraryName}", subPath);
+                if (File.Exists(direct) || Directory.Exists(direct)) return direct;
+
+                string directLib = Path.Combine(root, libraryName, subPath);
+                if (File.Exists(directLib) || Directory.Exists(directLib)) return directLib;
+
+                string parentLib = Path.Combine(root, $"{siteName} - {libraryName}");
+                if (Directory.Exists(parentLib) && DiscoverMonthlyFiles(parentLib).Count > 0) return parentLib;
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    private static string? TryBuildWebDavPath(string url)
+    {
+        try
+        {
+            var uri = new Uri(url);
+            string decoded = Uri.UnescapeDataString(uri.AbsolutePath);
+            int sitesIdx = decoded.IndexOf("/sites/", StringComparison.OrdinalIgnoreCase);
+            if (sitesIdx < 0) return null;
+            string rel = decoded[sitesIdx..].Trim('/').Replace('/', '\\');
+            return $@"\\{uri.Host}@SSL\DavWWWRoot\{rel}";
+        }
+        catch { return null; }
+    }
+
+    private async Task<string?> DownloadViaBrowserAndWatchAsync(string url, string hintName, CancellationToken ct)
+    {
+        string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        if (!Directory.Exists(downloads)) return null;
+
+        DateTime startedAt = DateTime.Now.AddSeconds(-2);
+        var before = new HashSet<string>(Directory.EnumerateFiles(downloads, "*.xlsx"), StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _logger($"⚠️ Could not launch browser: {ex.Message}");
+            return null;
+        }
+
+        for (int i = 0; i < 25; i++)
+        {
+            await Task.Delay(1000, ct);
+            var candidate = Directory.EnumerateFiles(downloads, "*.xlsx")
+                .Where(f => !Path.GetFileName(f).StartsWith("~$", StringComparison.OrdinalIgnoreCase))
+                .Where(f => !before.Contains(f) || File.GetLastWriteTime(f) >= startedAt)
+                .Where(f =>
+                {
+                    string n = Path.GetFileName(f);
+                    return n.Contains("Savings", StringComparison.OrdinalIgnoreCase)
+                        || n.Contains("AMCI", StringComparison.OrdinalIgnoreCase)
+                        || n.Equals(hintName, StringComparison.OrdinalIgnoreCase);
+                })
+                .OrderByDescending(File.GetLastWriteTime)
+                .FirstOrDefault();
+
+            if (candidate != null)
+            {
+                await Task.Delay(800, ct);
+                return candidate;
+            }
+        }
+        return null;
     }
 
     public async Task<SyncResult> SyncFileAsync(string excelFilePath, CancellationToken cancellationToken = default, string? displayFileName = null)

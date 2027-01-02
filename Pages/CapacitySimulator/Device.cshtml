@@ -58,7 +58,7 @@
                     <div>
                         <span class="text-muted small fw-semibold text-uppercase">Synchronized Devices</span>
                         <h3 class="fw-bold mb-0 text-dark">@Model.Summary.TotalDevices.ToString("N0")</h3>
-                        <span class="text-muted small">Available in CI_SQ01</span>
+                        <span class="text-muted small">Available devices</span>
                     </div>
                     <div class="bg-primary bg-opacity-10 rounded-circle p-3 text-primary">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
@@ -316,7 +316,7 @@
                             Labor Capacity &amp; Headcount Availability Configuration
                         </label>
                         <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 small">
-                            Database CI_Employee: @Model.Summary.TotalEmployees Operators Available
+                            Active Manpower: @Model.Summary.TotalEmployees Operators Available
                         </span>
                     </div>
 
@@ -324,7 +324,7 @@
                         <div class="col-md-5">
                             <label class="form-label fw-semibold small text-muted text-uppercase mb-1">Headcount Data Source</label>
                             <select asp-for="Input.HeadcountSource" id="headcountSourceSelect" class="form-select" onchange="syncHeadcountModeFromDropdown(this.value)">
-                                <option value="Database">Use Database Master (CI_Employee Table - @Model.Summary.TotalEmployees Ops)</option>
+                                <option value="Database">Use Active Manpower Master (@Model.Summary.TotalEmployees Ops)</option>
                                 <option value="Manual">Manual Input (Currently Available Headcount)</option>
                             </select>
                             <div class="form-check form-switch mt-2">
@@ -347,7 +347,7 @@
                                 <span class="input-group-text">Operators</span>
                             </div>
                             <div class="form-text small" id="headcountHelpText">
-                                @(Model.Input.UseCustomHeadcount || Model.Input.HeadcountSource == "Manual" ? "Manual Mode: Using operator count entered above." : $"Automatic Mode: Referencing active operators from CI_Employee table ({Model.Summary.TotalEmployees} operators).")
+                                @(Model.Input.UseCustomHeadcount || Model.Input.HeadcountSource == "Manual" ? "Manual Mode: Using operator count entered above." : $"Automatic Mode: Referencing active operators ({Model.Summary.TotalEmployees} operators).")
                             </div>
                         </div>
 
@@ -967,7 +967,7 @@
                         </svg>
                         Labor Capacity &amp; Headcount Adequacy Analysis
                     </h4>
-                    <p class="text-muted small">Calculated directly from master database table <strong>CI_SQ01</strong> (MachineHour &amp; LaborHour per device code and process sequence) and benchmarked against currently available plant headcount.</p>
+                    <p class="text-muted small">Calculated directly from standard routing (MachineHour &amp; LaborHour per device code and process sequence) and benchmarked against currently available plant headcount.</p>
                 </div>
                 <div>
                     @if (res.IsLaborCapacityMet)
@@ -992,7 +992,7 @@
                         <div class="p-3 bg-light rounded-3 border">
                             <span class="text-muted small fw-semibold text-uppercase">Total Direct Labor Hours</span>
                             <h4 class="fw-bold mb-0 text-dark">@res.TotalRequiredLaborHours.ToString("N1") <small class="text-muted fs-6">hrs/wk</small></h4>
-                            <span class="text-muted small">Direct labor from master CI_SQ01</span>
+                            <span class="text-muted small">Direct labor from standard routing</span>
                         </div>
                     </div>
                     <div class="col-sm-6 col-md-3">
@@ -1128,8 +1128,8 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2 py-1 mb-1">SECTION 3</span>
-                        <h5 class="fw-bold text-dark mb-0">Detailed Process Routing &amp; Load per Step (CI_DeviceProcess)</h5>
-                        <p class="text-muted small mb-0">Detailed process sequence, machine hours, and labor hours synchronized from CI_DeviceProcess &amp; CI_SQ01 database.</p>
+                        <h5 class="fw-bold text-dark mb-0">Detailed Process Routing &amp; Load per Step</h5>
+                        <p class="text-muted small mb-0">Detailed process sequence, machine hours, and labor hours based on standard process routing.</p>
                     </div>
                     <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#routingDetailsCollapse" aria-expanded="false" aria-controls="routingDetailsCollapse">
                         Toggle / View Step Details (@(res.RoutingSteps?.Count ?? 0) Steps)
@@ -1844,7 +1844,7 @@
             if (help) {
                 help.textContent = isManual
                     ? 'Manual Mode: Using operator count input above.'
-                    : `Automatic Mode: Referencing active operators from CI_Employee table (${dbTotalEmployees} operators).`;
+                    : `Automatic Mode: Referencing active operators (${dbTotalEmployees} operators).`;
             }
             updateShiftPreview();
         }

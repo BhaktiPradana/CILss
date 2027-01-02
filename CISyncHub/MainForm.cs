@@ -509,7 +509,7 @@ public partial class MainForm : Form
         return list;
     }
 
-    // Full 8-module master sync pipeline
+    // Full master sync pipeline — runs all 8 modules with per-step error isolation
     public async Task RunSyncAllAsync()
     {
         if (_isSyncing)
@@ -518,59 +518,68 @@ public partial class MainForm : Form
             return;
         }
 
-        SetSyncingState(true, "Running Full Sync (All 8 Modules)...");
+        SetSyncingState(true, "Running Full Sync (All Modules)...");
+        int okSteps = 0;
+        const int totalSteps = 8;
+
+        async Task RunStep(int idx, string label, Func<Task> action)
+        {
+            UpdateGlobalStatus($"Step {idx}/{totalSteps}: {label}...");
+            try
+            {
+                await action();
+                okSteps++;
+            }
+            catch (Exception ex)
+            {
+                LogMessage($"❌ Step {idx} ({label}) failed: {ex.Message}");
+            }
+        }
+
         try
         {
             LogMessage("============================================================");
-            LogMessage($"[START FULL SYNC — 8 MODULES] {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            LogMessage($"[START FULL SYNC — ALL {totalSteps} MODULES] {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             LogMessage("============================================================");
 
-            UpdateGlobalStatus("Step 1/8: Syncing Active Employees (BTMTime)...");
-            await RunEmployeeSyncInternalAsync();
-
-            UpdateGlobalStatus("Step 2/8: Syncing Master Data (Product/Process/Device)...");
-            await RunMasterDataSyncInternalAsync(true, true, true);
-
-            UpdateGlobalStatus("Step 3/8: Syncing Daily Yield + Monthly Yield/Rework/Reclaim...");
-            await RunYieldSyncInternalAsync(DateTime.Today.AddDays(-7), DateTime.Today, true, true, true);
-
-            UpdateGlobalStatus("Step 4/8: Syncing IE Cycle Time & Machine Matrix...");
-            await RunIECycleSyncInternalAsync(true, true, true);
-
-            UpdateGlobalStatus("Step 5/8: Syncing Process Quantity (Last 7 Days)...");
-            await RunProcessQuantitySyncInternalAsync(DateTime.Today.AddDays(-7), DateTime.Today, true, true, true);
-
-            UpdateGlobalStatus("Step 6/8: Syncing Live Shopfloor WIP & Alerts...");
-            await RunLiveWipSyncInternalAsync(true, true, true);
-            _lastLiveWipRun = DateTime.Now;
-            _nextLiveWipRun = DateTime.Now.AddMinutes(_liveWipIntervalMinutes);
-            UpdateScheduleSummaryLabels();
-
-            if (!string.IsNullOrWhiteSpace(DemandSyncService.FindLatestZv28File(_zv28FolderPath)) || (!string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File)))
+            await RunStep(1, "Active Employees (BTMTime)", RunEmployeeSyncInternalAsync);
+            await RunStep(2, "Master Data (Product/Process/Device)", () => RunMasterDataSyncInternalAsync(true, true, true));
+            await RunStep(3, "Daily Yield + Monthly Yield/Rework/Reclaim", () => RunYieldSyncInternalAsync(DateTime.Today.AddDays(-7), DateTime.Today, true, true, true));
+            await RunStep(4, "IE Cycle Time & Machine Matrix", () => RunIECycleSyncInternalAsync(true, true, true));
+            await RunStep(5, "Process Quantity (Last 7 Days)", () => RunProcessQuantitySyncInternalAsync(DateTime.Today.AddDays(-7), DateTime.Today, true, true, true));
+            await RunStep(6, "Live Shopfloor WIP & Alerts", async () =>
             {
-                UpdateGlobalStatus("Step 7/8: Syncing Weekly Demand (ZV28)...");
-                await RunWeeklyDemandSyncInternalAsync();
-            }
-
-            string? savFile = ResolveTargetSavingsFile();
-            if (!string.IsNullOrWhiteSpace(savFile))
+                await RunLiveWipSyncInternalAsync(true, true, true);
+                _lastLiveWipRun = DateTime.Now;
+                _nextLiveWipRun = DateTime.Now.AddMinutes(_liveWipIntervalMinutes);
+                UpdateScheduleSummaryLabels();
+            });
+            await RunStep(7, "Weekly Demand (ZV28)", async () =>
             {
-                UpdateGlobalStatus("Step 8/8: Syncing AMCI Savings Tracker...");
-                await RunSavingsTrackerSyncInternalAsync(fromUrl: false);
-            }
+                if (!string.IsNullOrWhiteSpace(DemandSyncService.FindLatestZv28File(_zv28FolderPath)) || (!string.IsNullOrWhiteSpace(_selectedZv28File) && File.Exists(_selectedZv28File)))
+                    await RunWeeklyDemandSyncInternalAsync();
+                else
+                    LogMessage("ℹ️ Step 7 skipped: ZV28 file not found in configured folder.");
+            });
+            await RunStep(8, "AMCI Savings Tracker", async () =>
+            {
+                string? savFile = ResolveTargetSavingsFile();
+                if (!string.IsNullOrWhiteSpace(savFile))
+                    await RunSavingsTrackerSyncInternalAsync(fromUrl: false);
+                else if (!string.IsNullOrWhiteSpace(txtSavingsSharePointUrl.Text))
+                    await RunSavingsTrackerSyncInternalAsync(fromUrl: true);
+                else
+                    LogMessage("ℹ️ Step 8 skipped: Savings Tracker folder/URL not configured.");
+            });
 
             LogMessage("============================================================");
-            LogMessage($"🎉 [FULL SYNC COMPLETE] Finished at {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            LogMessage($"🎉 [FULL SYNC COMPLETE] {okSteps}/{totalSteps} modules finished at {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             LogMessage("============================================================");
-            _trayIcon?.ShowBalloonTip(3000, "CI Sync Hub", "Full 8-module synchronization completed!", ToolTipIcon.Info);
-        }
-        catch (Exception ex)
-        {
-            LogMessage($"❌ Full Sync failed: {ex.Message}");
+            _trayIcon?.ShowBalloonTip(3000, "CI Sync Hub", $"Full Sync completed ({okSteps}/{totalSteps} modules)!", ToolTipIcon.Info);
         }
         finally
         {
-            SetSyncingState(false, "Ready. Full synchronization finished.");
+            SetSyncingState(false, $"Ready. Full sync finished ({okSteps}/{totalSteps} modules).");
         }
     }
 

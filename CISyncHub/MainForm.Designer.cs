@@ -230,8 +230,8 @@ partial class MainForm
         btnHeaderTestConn.Location = new Point(815, 19);
         btnHeaderTestConn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
-        btnHeaderSyncAll = CreateFlatButton("▶ Run Full Sync", Color.FromArgb(5, 150, 105), Color.White, new Size(165, 36));
-        btnHeaderSyncAll.Location = new Point(973, 19);
+        btnHeaderSyncAll = CreateFlatButton("▶ SYNC ALL MODULES", Color.FromArgb(5, 150, 105), Color.White, new Size(172, 36));
+        btnHeaderSyncAll.Location = new Point(966, 19);
         btnHeaderSyncAll.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
         topHeaderPanel.Controls.AddRange(new Control[]
@@ -428,7 +428,7 @@ partial class MainForm
             Location = new Point(385, 62)
         };
 
-        btnSyncAll = CreateFlatButton("▶  RUN FULL SYNC (ALL 8 MODULES)", Color.FromArgb(5, 150, 105), Color.White, new Size(270, 46));
+        btnSyncAll = CreateFlatButton("▶  SYNC ALL MODULES", Color.FromArgb(5, 150, 105), Color.White, new Size(270, 46));
         btnSyncAll.Font = new Font("Segoe UI", 9.8F, FontStyle.Bold);
         btnSyncAll.Location = new Point(825, 22);
         btnSyncAll.Anchor = AnchorStyles.Top | AnchorStyles.Right;

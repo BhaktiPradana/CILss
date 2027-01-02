@@ -68,7 +68,7 @@
                 Live Capacity Planning — Real-Time Production &amp; Load Engine
             </h1>
             <p class="text-muted small mb-0">
-                Continuous real-time capacity monitoring reading actual production throughput (ProcessQuantity &amp; CI_Yield), standard routing (CI_SQ01 &amp; CI_MachineWorkCell), and active direct labor manpower (CI_Employee).
+                Continuous real-time capacity monitoring combining actual production throughput, standard routing, and active direct labor manpower.
             </p>
             @if (!string.IsNullOrWhiteSpace(res.DataSourceNote) || res.LastSyncDate.HasValue)
             {
@@ -520,7 +520,7 @@
                     </svg>
                     Live Direct Labor Capacity &amp; Manpower Alignment
                 </h4>
-                <p class="text-muted small">Actual direct labor headcount required using <strong>CI_DeviceProcess</strong> routing vs active operators registered in HR database (CI_Employee). Fractional requirements are rounded down to base operators, with remainder absorbed as overtime.</p>
+                <p class="text-muted small">Actual direct labor headcount required using standard process routing vs active direct labor operators. Fractional requirements are rounded down to base operators, with remainder absorbed as overtime.</p>
             </div>
             <div>
                 <span class="badge @(res.IsLaborCapacityMet ? "bg-success" : "bg-danger") px-3 py-2 rounded-pill fs-6 shadow-sm">
@@ -558,7 +558,7 @@
                 </div>
                 <div class="col-sm-6 col-lg-3">
                     <div class="p-3 bg-light rounded-3 border @(res.IsLaborCapacityMet ? "border-success" : "border-danger")">
-                        <span class="text-muted small fw-semibold text-uppercase">Plant Active Manpower (CI_Employee)</span>
+                        <span class="text-muted small fw-semibold text-uppercase">Plant Active Manpower</span>
                         <h4 class="fw-bold mb-0 text-primary">@res.ActiveEmployeesAvailable <small class="text-muted fs-6">Operators</small></h4>
                         <span class="small @(res.IsLaborCapacityMet ? "text-success fw-bold" : "text-danger fw-bold")">
                             @(res.IsLaborCapacityMet ? $"+{res.LaborSurplusOrDeficit} Surplus vs with-OT" : $"{res.LaborSurplusOrDeficit} Deficit vs with-OT")
@@ -666,7 +666,7 @@
             <div>
                 <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2 py-1 mb-1">SECTION 3</span>
                 <h5 class="fw-bold text-dark mb-0">Active Devices in Live Production (@res.TotalActiveDevices Devices)</h5>
-                <p class="text-muted small mb-0">Synchronized real-time yield and production quantities from CI_Yield database.</p>
+                <p class="text-muted small mb-0">Synchronized real-time yield and production quantities across active production lines.</p>
             </div>
             <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#activeDevicesCollapse" aria-expanded="true">
                 Toggle Device Table
